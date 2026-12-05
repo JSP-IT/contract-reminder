@@ -241,6 +241,20 @@ class ContractTest extends TestCase
         $this->assertStringNotContainsString('Secret deal', $this->actingAs($other)->get(route('contracts.export'))->streamedContent());
     }
 
+    public function test_the_form_offers_a_few_empty_document_rows(): void
+    {
+        $editor = $this->editor();
+        $html = $this->actingAs($editor)->get(route('contracts.create'))->assertOk()->getContent();
+        $this->assertSame(3, substr_count($html, '][location]"'));
+
+        $contract = Contract::factory()->create();
+        foreach (range(1, 4) as $n) {
+            $contract->documents()->create(['label' => "Doc {$n}", 'location' => "/doc-{$n}.pdf"]);
+        }
+        $html = $this->actingAs($editor)->get(route('contracts.edit', $contract))->assertOk()->getContent();
+        $this->assertSame(5, substr_count($html, '][location]"'));
+    }
+
     public function test_new_contracts_can_be_started_from_a_partner(): void
     {
         $partner = Partner::factory()->create();

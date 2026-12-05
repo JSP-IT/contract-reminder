@@ -1,4 +1,4 @@
-@props(['items', 'today', 'empty'])
+@props(['items', 'today', 'empty', 'compact' => false])
 @if ($items->isEmpty())
     <p class="px-5 py-6 text-sm text-slate-600">{{ $empty }}</p>
 @else
@@ -10,7 +10,7 @@
                 <th scope="col">{{ __('deadlines.type') }}</th>
                 <th scope="col">{{ __('contracts.fields.title') }}</th>
                 <th scope="col" class="hidden md:table-cell">{{ __('contracts.fields.partner') }}</th>
-                <th scope="col" class="hidden lg:table-cell">{{ __('contracts.fields.owner') }}</th>
+                @unless ($compact)<th scope="col" class="hidden lg:table-cell">{{ __('contracts.fields.owner') }}</th>@endunless
                 <th scope="col">{{ __('deadlines.status') }}</th>
             </tr>
             </thead>
@@ -27,7 +27,7 @@
                         @endif
                     </td>
                     <td class="hidden md:table-cell">{{ $item->contract->partner?->name ?? '–' }}</td>
-                    <td class="hidden lg:table-cell">{{ $item->contract->owner?->name ?? '–' }}</td>
+                    @unless ($compact)<td class="hidden lg:table-cell">{{ $item->contract->owner?->name ?? '–' }}</td>@endunless
                     <td><x-urgency :deadline="$item->deadline" :today="$today" /></td>
                 </tr>
             @endforeach

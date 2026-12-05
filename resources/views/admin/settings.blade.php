@@ -23,7 +23,7 @@
                 @if ($mail['host'])<dt>{{ __('admin.settings.host') }}</dt><dd><code>{{ $mail['host'] }}</code></dd>@endif
                 <dt>{{ __('admin.settings.from') }}</dt><dd><code>{{ $mail['from'] }}</code></dd>
                 <dt>{{ __('admin.settings.last_run') }}</dt>
-                <dd>{{ $settings->last_reminder_run_at ? $settings->last_reminder_run_at->locale(app()->getLocale())->isoFormat('LLL') : __('dashboard.scheduler_never') }}</dd>
+                <dd>{{ $settings->last_reminder_run_at ? \App\Support\Format::dateTime($settings->last_reminder_run_at) : __('dashboard.scheduler_never') }}</dd>
             </dl>
             @unless ($mail['delivers'])
                 <p class="alert-warning alert">{{ __('admin.settings.mail_not_configured') }}</p>

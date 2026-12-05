@@ -11,7 +11,7 @@
         <div class="alert-warning alert mb-5" role="status">
             <p class="font-semibold">{{ __('dashboard.scheduler_stale_title') }}</p>
             <p>
-                {{ $settings->last_reminder_run_at ? __('dashboard.scheduler_last_run', ['time' => \App\Support\Format::date($settings->last_reminder_run_at)]) : __('dashboard.scheduler_never') }}
+                {{ $settings->last_reminder_run_at ? __('dashboard.scheduler_last_run', ['time' => \App\Support\Format::dateTime($settings->last_reminder_run_at)]) : __('dashboard.scheduler_never') }}
                 {{ __('dashboard.scheduler_help') }}
             </p>
         </div>
@@ -45,7 +45,7 @@
                 <h2 id="attention-heading">{{ __('dashboard.attention', ['days' => \App\Http\Controllers\DashboardController::ATTENTION_DAYS]) }}</h2>
                 <a href="{{ route('deadlines') }}" class="text-sm">{{ __('dashboard.all_deadlines') }}</a>
             </div>
-            <x-deadline-table :items="$attention" :today="$today" :empty="__('dashboard.attention_empty')" />
+            <x-deadline-table :items="$attention" :today="$today" :empty="__('dashboard.attention_empty')" compact />
         </section>
 
         <section class="card" aria-labelledby="renewals-heading">

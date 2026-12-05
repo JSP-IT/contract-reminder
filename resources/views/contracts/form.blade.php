@@ -4,7 +4,9 @@
     $reminderMode = old('reminders', $contract->reminder_days === null ? 'default' : ($contract->reminder_days === '' ? 'none' : 'custom'));
     $documentRows = old('documents', $contract->documents->map(fn ($d) => ['label' => $d->label, 'location' => $d->location])->all());
     $documentRows = array_values($documentRows);
-    for ($i = count($documentRows); $i < max(3, count($documentRows) + 1) && $i < \App\Http\Requests\ContractRequest::MAX_DOCUMENTS; $i++) {
+    // The saved documents and at least one empty row, three rows in all for a new contract.
+    $rowCount = min(max(3, count($documentRows) + 1), \App\Http\Requests\ContractRequest::MAX_DOCUMENTS);
+    while (count($documentRows) < $rowCount) {
         $documentRows[] = ['label' => '', 'location' => ''];
     }
     $enumOptions = fn (string $enum) => collect($enum::cases())->mapWithKeys(fn ($c) => [$c->value => $c->label()])->all();

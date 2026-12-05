@@ -51,6 +51,7 @@ class ContractController extends Controller
         Gate::authorize('create', Contract::class);
         $contract = new Contract([
             'renewal_type' => RenewalType::Automatic,
+            'renewal_period_months' => 12,
             'start_date' => today(),
             'owner_id' => $request->user()->id,
         ]);
