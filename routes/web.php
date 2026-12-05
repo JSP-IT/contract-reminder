@@ -1,0 +1,58 @@
+<?php
+
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\SetupController;
+use App\Http\Controllers\CalendarController;
+use App\Http\Controllers\ContractActionController;
+use App\Http\Controllers\ContractController;
+use App\Http\Controllers\ContractExportController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DeadlineController;
+use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\PartnerController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('/locale/{locale}', LocaleController::class)->name('locale')->whereIn('locale', ['fi', 'en']);
+
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'show'])->name('login');
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login');
+    Route::get('/setup', [SetupController::class, 'show'])->name('setup');
+    Route::post('/setup', [SetupController::class, 'store'])->middleware('throttle:setup');
+});
+
+Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
+    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+    Route::get('/', DashboardController::class)->name('dashboard');
+
+    Route::get('/contracts/export', ContractExportController::class)->name('contracts.export');
+    Route::resource('contracts', ContractController::class);
+    Route::controller(ContractActionController::class)->prefix('/contracts/{contract}')->name('contracts.')->group(function () {
+        Route::post('/notice', 'giveNotice')->name('notice');
+        Route::post('/renew', 'renew')->name('renew');
+        Route::post('/end', 'end')->name('end');
+        Route::post('/reopen', 'reopen')->name('reopen');
+        Route::post('/archive', 'archive')->name('archive');
+        Route::post('/restore', 'restore')->name('restore');
+    });
+
+    Route::get('/deadlines', DeadlineController::class)->name('deadlines');
+    Route::get('/calendar', CalendarController::class)->name('calendar');
+    Route::resource('partners', PartnerController::class);
+
+    Route::get('/account', [AccountController::class, 'edit'])->name('account');
+    Route::put('/account', [AccountController::class, 'update'])->name('account.update');
+    Route::put('/account/password', [AccountController::class, 'password'])->name('account.password');
+
+    Route::middleware('can:admin')->prefix('/admin')->group(function () {
+        Route::resource('categories', CategoryController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::resource('users', UserController::class)->except(['show', 'destroy']);
+        Route::get('/settings', [SettingsController::class, 'edit'])->name('settings');
+        Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
+        Route::post('/settings/test-email', [SettingsController::class, 'testEmail'])->name('settings.test-email')->middleware('throttle:3,1');
+    });
+});

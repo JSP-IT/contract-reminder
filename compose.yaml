@@ -1,0 +1,46 @@
+# Contract Reminder with SQLite: the web application and the scheduler that sends the reminders.
+# Start with: docker compose up -d   (then open http://localhost:8080; set HTTP_PORT to use another port)
+services:
+  app:
+    build: .
+    image: contract-reminder:local
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+    environment: &environment
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      APP_LOCALE: ${APP_LOCALE:-fi}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Helsinki}
+      REMINDER_TIME: ${REMINDER_TIME:-07:00}
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+      MAIL_MAILER: ${MAIL_MAILER:-log}
+      MAIL_SCHEME: ${MAIL_SCHEME:-}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-reminders@example.com}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Contract Reminder}
+    volumes:
+      - data:/data
+    restart: unless-stopped
+
+  scheduler:
+    image: contract-reminder:local
+    command: ["php", "artisan", "schedule:work"]
+    environment:
+      <<: *environment
+      RUN_MIGRATIONS: "false"
+      SEED_DEMO_DATA: "false"
+    volumes:
+      - data:/data
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
+volumes:
+  data:

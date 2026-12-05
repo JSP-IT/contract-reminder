@@ -1,0 +1,66 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Please **do not open a public issue** for security problems. Report them privately through GitHub's
+[private vulnerability reporting](https://github.com/JSP-IT/contract-reminder/security/advisories/new) for this
+repository. Include the affected version, a description and, if possible, steps to reproduce.
+
+We aim to acknowledge reports within 5 business days and will agree on a fix and disclosure timeline with you.
+
+## Supported versions
+
+| Version | Supported |
+| --- | --- |
+| 0.1.x | Yes |
+
+## Scope
+
+Of particular interest: authentication or authorization bypass (including role escalation and access to
+confidential contracts by other users), session fixation or theft, cross-site request forgery, cross-site
+scripting (including through contract, partner or document text), injection into reminder emails or CSV exports,
+SQL injection, information disclosure (for example confidential contracts in lists, exports, emails, error
+messages or logs), duplicate or missing reminders that could be triggered on purpose, and denial of service
+through a single request.
+
+## How the application protects contract data
+
+- **Authentication:** every page except sign-in, first-run setup, the health check and static assets requires a
+  signed-in user. Passwords are hashed with bcrypt and must be at least 10 characters. After five failed sign-ins
+  the account is locked for 15 minutes; sign-in is limited to 5 attempts per minute per account and IP address and
+  20 per IP address, and first-run setup to 5 per minute. The response does not reveal whether an account exists.
+  First-run setup is available only while there are no users.
+- **Sessions:** stored in the database, encrypted, `HttpOnly`, `SameSite=Strict` cookies (`Secure` with
+  `SESSION_SECURE_COOKIE=true`), expiring after `SESSION_LIFETIME` minutes of inactivity. The session is
+  regenerated at sign-in. Deactivating a user ends their sessions at their next request; changing a password
+  signs the user out on their other devices.
+- **Authorization:** roles (viewer, editor, administrator) are checked on the server with policies and gates.
+  Confidential contracts are visible only to administrators, their owner and their creator, and are filtered out
+  of every list, the dashboard, the calendar, the deadline list, partner pages and CSV exports. There is always at
+  least one active administrator.
+- **CSRF:** every form carries a CSRF token, and cookies are `SameSite=Strict`.
+- **Input validation:** every field is validated on the server (dates, numbers, lengths, email addresses, enums,
+  foreign keys). Document references are shown as links only for `http` and `https` addresses.
+- **Output:** pages escape all user text. Reminder emails escape Markdown in contract text, so a title cannot add
+  links or formatting. CSV cells starting with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with `'`
+  so that spreadsheet programs do not run them as formulas.
+- **Headers:** a strict Content Security Policy (`default-src 'self'`, no inline scripts or styles, no third-party
+  sources, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: same-origin`, a restrictive `Permissions-Policy`, `Strict-Transport-Security` over HTTPS, and
+  `Cache-Control: no-store` for signed-in pages.
+- **Secrets:** the application key and mail credentials are environment variables (in Docker, the generated key is
+  kept in `/data/app_key` with mode 600). Mail passwords are never stored in the database or shown in the
+  settings.
+- **Logs:** failed reminder deliveries log the delivery id and the error, not the contract details. Production runs
+  with `APP_DEBUG=false`, so errors show a generic page.
+- **Container:** the image runs as the unprivileged `www-data` user, the application code is read-only for it, and
+  only `/data`, `storage` and `bootstrap/cache` are writable.
+- **No external services:** no CDNs, web fonts, analytics or telemetry. The only outgoing connections are to the
+  SMTP server you configure.
+
+## Running it safely
+
+- Serve the application over HTTPS (for example behind a reverse proxy), set `SESSION_SECURE_COOKIE=true` and
+  `TRUSTED_PROXIES` to the proxy's address, and keep `APP_DEBUG=false`.
+- Keep the application key and the database backups private.
+- Update to new releases; Dependabot keeps the dependencies current.
