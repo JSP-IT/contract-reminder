@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use PDO;
+use Pdo\Sqlite;
 
 /**
  * Case-insensitive "contains" search that also works for non-ASCII letters (ä, ö, å). PostgreSQL's LOWER() handles
@@ -55,10 +56,10 @@ final class Search
         $id = spl_object_id($pdo);
         if (! isset(self::$registered[$id])) {
             $lower = fn ($value) => $value === null ? null : mb_strtolower((string) $value);
-            if ($pdo instanceof \Pdo\Sqlite) {
+            if ($pdo instanceof Sqlite) {
                 $pdo->createFunction(self::SQLITE_FUNCTION, $lower, 1, PDO::SQLITE_DETERMINISTIC);
             } else {
-                $pdo->sqliteCreateFunction(self::SQLITE_FUNCTION, $lower, 1); // @phpstan-ignore method.notFound
+                $pdo->sqliteCreateFunction(self::SQLITE_FUNCTION, $lower, 1);
             }
             self::$registered[$id] = true;
         }

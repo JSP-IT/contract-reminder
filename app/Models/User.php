@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
+use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -20,8 +21,8 @@ use Illuminate\Notifications\Notifiable;
  * @property bool $is_active
  * @property bool $email_reminders
  * @property int $failed_logins
- * @property \Carbon\CarbonImmutable|null $locked_until
- * @property \Carbon\CarbonImmutable|null $last_login_at
+ * @property CarbonImmutable|null $locked_until
+ * @property CarbonImmutable|null $last_login_at
  */
 #[Fillable(['name', 'email', 'password', 'role', 'locale', 'is_active', 'email_reminders'])]
 #[Hidden(['password', 'remember_token'])]

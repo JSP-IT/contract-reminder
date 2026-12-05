@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Casts\DateOnly;
 use App\Enums\DeadlineType;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,13 +15,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $user_id
  * @property string $recipient
  * @property DeadlineType $deadline_type
- * @property \Carbon\CarbonImmutable $deadline_on
+ * @property CarbonImmutable $deadline_on
  * @property int $offset_days
  * @property string $status
  * @property int $attempts
  * @property string|null $error
- * @property \Carbon\CarbonImmutable|null $sent_at
- * @property \Carbon\CarbonImmutable $created_at
+ * @property CarbonImmutable|null $sent_at
+ * @property CarbonImmutable $created_at
  */
 #[Fillable(['contract_id', 'user_id', 'recipient', 'deadline_type', 'deadline_on', 'offset_days', 'status', 'attempts', 'error', 'sent_at'])]
 class ReminderDelivery extends Model
@@ -37,7 +39,7 @@ class ReminderDelivery extends Model
     {
         return [
             'deadline_type' => DeadlineType::class,
-            'deadline_on' => 'immutable_date',
+            'deadline_on' => DateOnly::class,
             'sent_at' => 'immutable_datetime',
         ];
     }

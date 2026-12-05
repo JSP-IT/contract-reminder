@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Deadlines\ReminderPlanner;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $organization_name
  * @property string $default_reminder_days
  * @property bool $email_reminders_enabled
- * @property \Carbon\CarbonImmutable|null $last_reminder_run_at
+ * @property CarbonImmutable|null $last_reminder_run_at
  */
 #[Fillable(['organization_name', 'default_reminder_days', 'email_reminders_enabled'])]
 class Setting extends Model
@@ -27,7 +28,8 @@ class Setting extends Model
 
     public static function current(): self
     {
-        return self::query()->firstOrCreate(['id' => 1], [
+        return self::query()->find(1) ?? self::query()->forceCreate([
+            'id' => 1,
             'default_reminder_days' => self::DEFAULT_REMINDER_DAYS,
             'email_reminders_enabled' => true,
         ]);

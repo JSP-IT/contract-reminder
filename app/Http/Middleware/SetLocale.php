@@ -13,7 +13,7 @@ class SetLocale
     public function handle(Request $request, Closure $next): Response
     {
         $supported = config('app.supported_locales');
-        $locale = $request->user()?->locale ?? $request->session()->get('locale');
+        $locale = $request->user()->locale ?? $request->session()->get('locale');
         if (! in_array($locale, $supported, true)) {
             $locale = config('app.locale');
         }

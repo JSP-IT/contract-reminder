@@ -46,7 +46,7 @@ final class ReminderPlanner
         }
         rsort($clean);
 
-        return array_values($clean);
+        return $clean;
     }
 
     /**

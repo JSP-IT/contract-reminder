@@ -132,7 +132,7 @@ class ContractController extends Controller
             'category' => $request->integer('category') ?: null,
             'partner' => $request->integer('partner') ?: null,
             'status' => in_array($request->query('status'), [...array_column(ContractStatus::cases(), 'value'), 'open'], true) ? (string) $request->query('status') : 'open',
-            'type' => RenewalType::tryFrom((string) $request->query('type'))?->value ?? '',
+            'type' => RenewalType::tryFrom((string) $request->query('type'))->value ?? '',
             'owner' => $request->query('owner') === 'me' ? 'me' : '',
             'due' => in_array($due, [30, 90, 365], true) ? $due : null,
             'sort' => array_key_exists((string) $request->query('sort'), self::SORTS) ? (string) $request->query('sort') : 'deadline',

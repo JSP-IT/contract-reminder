@@ -103,6 +103,6 @@ class PagesTest extends TestCase
     private function assertNoTranslationKeys(string $html, string $url): void
     {
         $text = strip_tags(preg_replace('#<(script|style)\b.*?</\1>#s', '', $html) ?? '');
-        $this->assertSame(0, preg_match(self::KEY_PATTERN, $text, $match), "Untranslated key \"".($match[0] ?? '')."\" on {$url}");
+        $this->assertSame(0, preg_match(self::KEY_PATTERN, $text, $match), 'Untranslated key "'.($match[0] ?? '')."\" on {$url}");
     }
 }

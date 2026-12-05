@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\DateOnly;
 use App\Deadlines\ContractSchedule;
 use App\Deadlines\ContractTerms;
 use App\Deadlines\DeadlineCalculator;
@@ -79,13 +80,13 @@ class Contract extends Model
             'notice_unit' => NoticeUnit::class,
             'value_period' => ValuePeriod::class,
             'next_deadline_type' => DeadlineType::class,
-            'start_date' => 'immutable_date',
-            'end_date' => 'immutable_date',
-            'notice_given_on' => 'immutable_date',
-            'review_date' => 'immutable_date',
-            'current_term_end' => 'immutable_date',
-            'notice_deadline' => 'immutable_date',
-            'next_deadline_on' => 'immutable_date',
+            'start_date' => DateOnly::class,
+            'end_date' => DateOnly::class,
+            'notice_given_on' => DateOnly::class,
+            'review_date' => DateOnly::class,
+            'current_term_end' => DateOnly::class,
+            'notice_deadline' => DateOnly::class,
+            'next_deadline_on' => DateOnly::class,
             'archived_at' => 'immutable_datetime',
             'value_amount' => 'decimal:2',
             'is_confidential' => 'boolean',
@@ -158,7 +159,7 @@ class Contract extends Model
     /** Stores the calculated term end, notice deadline and next deadline for sorting and filtering. */
     public function refreshDeadlines(CarbonImmutable $today): void
     {
-        if ($this->start_date === null || $this->renewal_type === null) {
+        if ($this->getAttribute('start_date') === null || $this->getAttribute('renewal_type') === null) {
             return;
         }
 

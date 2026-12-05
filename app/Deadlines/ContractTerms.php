@@ -50,6 +50,7 @@ final readonly class ContractTerms
         }
 
         return match ($this->noticeUnit) {
+            null => $date,
             NoticeUnit::Days => $date->subDays($this->noticePeriod),
             NoticeUnit::Weeks => $date->subDays(7 * $this->noticePeriod),
             NoticeUnit::Months => $date->subMonthsNoOverflow($this->noticePeriod),
@@ -64,6 +65,7 @@ final readonly class ContractTerms
         }
 
         return match ($this->noticeUnit) {
+            null => $date,
             NoticeUnit::Days => $date->addDays($this->noticePeriod),
             NoticeUnit::Weeks => $date->addDays(7 * $this->noticePeriod),
             NoticeUnit::Months => $date->addMonthsNoOverflow($this->noticePeriod),
