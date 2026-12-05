@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\DeadlineType;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * @property int $id
+ * @property int $contract_id
+ * @property int|null $user_id
+ * @property string $recipient
+ * @property DeadlineType $deadline_type
+ * @property \Carbon\CarbonImmutable $deadline_on
+ * @property int $offset_days
+ * @property string $status
+ * @property int $attempts
+ * @property string|null $error
+ * @property \Carbon\CarbonImmutable|null $sent_at
+ * @property \Carbon\CarbonImmutable $created_at
+ */
+#[Fillable(['contract_id', 'user_id', 'recipient', 'deadline_type', 'deadline_on', 'offset_days', 'status', 'attempts', 'error', 'sent_at'])]
+class ReminderDelivery extends Model
+{
+    public const SENDING = 'sending';
+
+    public const SENT = 'sent';
+
+    public const FAILED = 'failed';
+
+    /** Failed deliveries are retried on later runs up to this many attempts in total. */
+    public const MAX_ATTEMPTS = 3;
+
+    protected function casts(): array
+    {
+        return [
+            'deadline_type' => DeadlineType::class,
+            'deadline_on' => 'immutable_date',
+            'sent_at' => 'immutable_datetime',
+        ];
+    }
+
+    /** @return BelongsTo<Contract, $this> */
+    public function contract(): BelongsTo
+    {
+        return $this->belongsTo(Contract::class);
+    }
+}

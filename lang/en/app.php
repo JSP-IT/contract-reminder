@@ -1,0 +1,45 @@
+<?php
+
+return [
+    'name' => 'Contract Reminder',
+    'skip_to_content' => 'Skip to content',
+    'language' => 'Language',
+    'languages' => [
+        'fi' => 'Suomi',
+        'en' => 'English',
+    ],
+    'nav' => [
+        'main' => 'Main navigation',
+        'menu' => 'Menu',
+        'dashboard' => 'Dashboard',
+        'contracts' => 'Contracts',
+        'deadlines' => 'Deadlines',
+        'calendar' => 'Calendar',
+        'partners' => 'Partners',
+        'categories' => 'Categories',
+        'users' => 'Users',
+        'settings' => 'Settings',
+        'account' => 'My account',
+        'account_menu' => 'Account menu',
+        'logout' => 'Sign out',
+    ],
+    'days' => [
+        'today' => 'today',
+        'in' => 'in :count day|in :count days',
+        'ago' => ':count day ago|:count days ago',
+    ],
+    'yes' => 'Yes',
+    'no' => 'No',
+    'save' => 'Save',
+    'cancel' => 'Cancel',
+    'edit' => 'Edit',
+    'delete' => 'Delete',
+    'fix_errors' => 'Please correct the following:',
+    'pagination' => [
+        'label' => 'Pagination',
+        'previous' => 'Previous',
+        'next' => 'Next',
+        'showing' => 'Showing :from–:to of :total',
+    ],
+    'footer' => 'Contract Reminder keeps track of contract deadlines. It does not give legal advice: always check the terms of the contract itself.',
+];

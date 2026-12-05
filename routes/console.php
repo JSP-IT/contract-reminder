@@ -1,8 +1,9 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// Runs once a day. Requires the Laravel scheduler: a cron entry "* * * * * php artisan schedule:run", or
+// "php artisan schedule:work" (the "scheduler" service in docker-compose.yml). See the README.
+Schedule::command('reminders:send')
+    ->dailyAt(config('reminders.time'))
+    ->withoutOverlapping(30);

@@ -1,0 +1,45 @@
+<?php
+
+return [
+    'name' => 'Sopimusmuistuttaja',
+    'skip_to_content' => 'Siirry sisältöön',
+    'language' => 'Kieli',
+    'languages' => [
+        'fi' => 'Suomi',
+        'en' => 'English',
+    ],
+    'nav' => [
+        'main' => 'Päävalikko',
+        'menu' => 'Valikko',
+        'dashboard' => 'Yleiskatsaus',
+        'contracts' => 'Sopimukset',
+        'deadlines' => 'Määräajat',
+        'calendar' => 'Kalenteri',
+        'partners' => 'Sopimuskumppanit',
+        'categories' => 'Luokat',
+        'users' => 'Käyttäjät',
+        'settings' => 'Asetukset',
+        'account' => 'Oma tili',
+        'account_menu' => 'Tilivalikko',
+        'logout' => 'Kirjaudu ulos',
+    ],
+    'days' => [
+        'today' => 'tänään',
+        'in' => ':count päivän päästä|:count päivän päästä',
+        'ago' => ':count päivä sitten|:count päivää sitten',
+    ],
+    'yes' => 'Kyllä',
+    'no' => 'Ei',
+    'save' => 'Tallenna',
+    'cancel' => 'Peruuta',
+    'edit' => 'Muokkaa',
+    'delete' => 'Poista',
+    'fix_errors' => 'Korjaa seuraavat kohdat:',
+    'pagination' => [
+        'label' => 'Sivutus',
+        'previous' => 'Edellinen',
+        'next' => 'Seuraava',
+        'showing' => 'Näytetään :from–:to / :total',
+    ],
+    'footer' => 'Sopimusmuistuttaja seuraa sopimusten määräaikoja. Se ei anna oikeudellista neuvontaa: tarkista ehdot aina itse sopimuksesta.',
+];

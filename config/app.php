@@ -82,6 +82,13 @@ return [
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 
+    // Reverse proxies whose X-Forwarded-* headers are trusted: a comma-separated list of addresses, or "*" for any
+    // proxy (only when the application cannot be reached except through the proxy). Empty trusts none.
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    // Languages of the user interface and the reminder emails.
+    'supported_locales' => ['fi', 'en'],
+
     'faker_locale' => env('APP_FAKER_LOCALE', 'en_US'),
 
     /*
