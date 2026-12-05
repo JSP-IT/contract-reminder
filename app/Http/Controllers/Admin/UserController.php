@@ -58,7 +58,8 @@ class UserController extends Controller
             }
             $user->save();
 
-            $activeAdmins = User::query()->where('role', UserRole::Admin->value)->where('is_active', true)->lockForUpdate()->count();
+            // The admin rows are locked and counted here, because PostgreSQL cannot lock an aggregate query.
+            $activeAdmins = count(User::query()->where('role', UserRole::Admin->value)->where('is_active', true)->lockForUpdate()->pluck('id')->all());
             if ($activeAdmins === 0) {
                 throw ValidationException::withMessages(['role' => __('admin.users.last_admin')]);
             }

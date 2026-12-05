@@ -224,8 +224,9 @@ class ContractTest extends TestCase
         $owner = $this->viewer();
         $creator = $this->editor();
         $other = $this->editor();
-        $contract = Contract::factory()->confidential()->create(['title' => 'Secret deal', 'owner_id' => $owner->id, 'created_by' => $creator->id]);
-        Contract::factory()->create(['title' => 'Public deal']);
+        $partner = Partner::factory()->create();
+        $contract = Contract::factory()->confidential()->create(['title' => 'Secret deal', 'owner_id' => $owner->id, 'created_by' => $creator->id, 'partner_id' => $partner->id]);
+        Contract::factory()->create(['title' => 'Public deal', 'partner_id' => $partner->id]);
 
         foreach ([$owner, $creator, $this->admin()] as $user) {
             $this->actingAs($user)->get(route('contracts.show', $contract))->assertOk();
@@ -238,7 +239,9 @@ class ContractTest extends TestCase
         $this->actingAs($other)->get(route('deadlines', ['range' => 365]))->assertDontSee('Secret deal');
         $this->actingAs($other)->get(route('dashboard'))->assertDontSee('Secret deal');
         $this->actingAs($other)->get(route('calendar', ['month' => $contract->next_deadline_on->format('Y-m')]))->assertDontSee('Secret deal');
+        $this->actingAs($other)->get(route('partners.show', $partner))->assertDontSee('Secret deal')->assertSee('Public deal');
         $this->assertStringNotContainsString('Secret deal', $this->actingAs($other)->get(route('contracts.export'))->streamedContent());
+        $this->actingAs($owner)->get(route('partners.show', $partner))->assertSee('Secret deal');
     }
 
     public function test_the_form_offers_a_few_empty_document_rows(): void

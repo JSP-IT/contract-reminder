@@ -1,5 +1,374 @@
 # Contract Reminder
 
-Contract deadline and renewal management for small and medium-sized businesses.
+[![CI](https://github.com/JSP-IT/contract-reminder/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JSP-IT/contract-reminder/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/JSP-IT/contract-reminder)](https://github.com/JSP-IT/contract-reminder/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Work in progress. See the open pull request for the first version.
+A self-hosted **contract deadline and renewal tracker** for small and medium-sized businesses. Record your
+contracts with their partners, terms, renewal rules and notice periods, and Contract Reminder works out the
+**notice deadlines, renewal dates and expiry dates**, shows them on a **dashboard, deadline list and calendar**,
+and sends **email reminders** before each deadline, so that no lease, subscription or service contract renews
+or lapses by accident. Finnish and English.
+
+Runs on your own server with SQLite (or PostgreSQL). No paid services, external APIs or telemetry.
+
+![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
+
+> **Status: v0.1.0.** First release. See the [changelog](CHANGELOG.md).
+
+> **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
+> the exact notice terms and how notice must be given.
+
+## Contents
+
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Quick start](#quick-start)
+- [Usage](#usage)
+- [How deadlines are calculated](#how-deadlines-are-calculated)
+- [Email reminders](#email-reminders)
+- [Configuration](#configuration)
+- [Roles and permissions](#roles-and-permissions)
+- [Architecture](#architecture)
+- [Security](#security)
+- [Backup and restore](#backup-and-restore)
+- [Development](#development)
+- [License](#license)
+
+## Features
+
+- **Contracts**: title, reference, partner, category, owner, start and end dates, value (amount, currency, one-time,
+  monthly or annual), notes and a **confidential** flag. Create, edit, record notice, renew, mark as ended,
+  archive, restore and delete.
+- **Four renewal types**: fixed term, **renews automatically** for a renewal period (for example 12 months) unless
+  notice is given, **renewal by decision**, and **indefinite** (valid until notice is given).
+- **Notice periods** in days, weeks or months, and an optional **review date** of your own (for example to compare
+  prices before a renewal).
+- **Deadlines calculated for you**: the notice deadline of the current term, the next renewal date, the renewal
+  decision deadline and the expiry date. Automatic renewals roll forward by themselves; overdue deadlines stay
+  visible until you act on them.
+- **Dashboard** with overdue deadlines, deadlines due within 14 and 30 days, the automatic renewals of the next 90
+  days and a warning if the reminder task has not run.
+- **Colour-coded urgency** everywhere: overdue (red), today, soon (within 14 days), upcoming (within 30 days) and
+  later. The colour is always paired with a symbol and text, so it does not rely on colour alone.
+- **Deadline list** (30, 90 or 365 days, by type, only mine) and a **monthly calendar** with previous and next
+  month navigation and the month's deadlines as a list. Future renewals are projected from the current terms.
+- **Email reminders** before each deadline, by default 90, 30, 14, 7 and 1 days before, configurable globally and
+  per contract (or off). Reminders go to the contract owner and any additional addresses; each reminder is sent
+  **at most once**, and missed days are caught up. Optional: without SMTP settings, reminders are written to the
+  log.
+- **Partners** with business ID, contact person, email, phone, website and address, and their contracts.
+- **Search and filters** (title, reference, partner, notes; Finnish letters are matched case-insensitively), sorting
+  and **CSV export** of the filtered list for Excel or LibreOffice (semicolons and decimal commas in Finnish).
+- **Document references**: links or paths to where the signed contract is stored (a document management system or
+  a shared drive). Files are not uploaded to the application.
+- **Users and roles**: viewer, editor and administrator. Categories, users and settings are managed in the browser.
+- **Finnish and English** user interface and emails; each user chooses their language.
+- **Self-hosted**: one Docker image (web application and scheduler), SQLite by default, PostgreSQL supported.
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Contract list with filters, next deadlines and urgency](docs/screenshots/contracts.png) | ![Contract page with calculated deadlines, actions, reminders and documents](docs/screenshots/contract.png) |
+| **Contracts**: filters, next deadline and status | **Contract**: deadlines, actions and reminder history |
+| ![Deadline list for the next 90 days](docs/screenshots/deadlines.png) | ![Monthly calendar with colour-coded deadlines](docs/screenshots/calendar.png) |
+| **Deadlines**: everything due in the chosen period | **Calendar**: month view and list |
+| ![Contract form](docs/screenshots/contract-form.png) | ![Settings with reminder days and email status](docs/screenshots/settings.png) |
+| **New contract**: terms, reminders and documents | **Settings**: default reminder days and email status |
+| ![Finnish dashboard](docs/screenshots/dashboard-fi.png) | ![Finnish calendar](docs/screenshots/calendar-fi.png) |
+| **Yleiskatsaus**: the dashboard in Finnish | **Kalenteri**: the calendar in Finnish |
+
+## Quick start
+
+### Docker (recommended)
+
+Requirements: Docker with Compose.
+
+```bash
+git clone https://github.com/JSP-IT/contract-reminder.git
+cd contract-reminder
+docker compose up -d
+```
+
+Open <http://localhost:8080>. On the first visit you create the administrator account. The `app` service serves
+the application; the `scheduler` service sends the reminders every day. The database and the generated
+application key are kept in the `data` volume.
+
+Settings are passed as environment variables, for example in a `.env` file next to `compose.yaml` (see
+[Configuration](#configuration)):
+
+```dotenv
+APP_URL=https://contracts.example.com
+SESSION_SECURE_COOKIE=true
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.example.com
+MAIL_USERNAME=reminders@example.com
+MAIL_PASSWORD=change-me
+MAIL_FROM_ADDRESS=reminders@example.com
+```
+
+Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the application behind a reverse proxy that
+terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
+
+### Sample data
+
+To try the application with fictional data, start it with `SEED_DEMO_DATA=true`:
+
+```bash
+SEED_DEMO_DATA=true docker compose up -d
+```
+
+This adds three users, five categories, nine partners and twelve contracts whose dates are relative to today, so
+the dashboard always shows overdue, current and upcoming deadlines. The data is written in the language of
+`APP_LOCALE` (Finnish by default). Sign in with:
+
+| Email | Role | Password |
+| --- | --- | --- |
+| `admin@example.com` | Administrator | `demo-password` |
+| `editor@example.com` | Editor | `demo-password` |
+| `viewer@example.com` | Viewer | `demo-password` |
+
+Demo data is added only to an empty database (no contracts). Do not use it in production; to start over, run
+`docker compose down -v`, which **deletes all data**.
+
+### From a release
+
+Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
+server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
+
+1. Download `contract-reminder-v0.1.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+   and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
+2. Extract it and prepare the application:
+
+   ```bash
+   cd contract-reminder-v0.1.0
+   cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
+   php artisan key:generate
+   touch database/database.sqlite
+   php artisan migrate --force
+   php artisan optimize
+   ```
+
+3. Point the web server's document root to the `public` folder. The web server user needs write access to
+   `storage`, `bootstrap/cache` and the database file.
+4. Set up the [scheduler](#scheduler) so that the reminders are sent.
+
+### From source
+
+Requirements: PHP 8.4+, Composer and Node.js 24.
+
+```bash
+composer install
+npm ci && npm run build
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate --seed         # --seed adds the sample data
+php artisan serve                  # http://localhost:8000
+php artisan schedule:work          # in another terminal: sends the reminders
+```
+
+## Usage
+
+1. **Settings** (administrator): organisation name, default reminder days and whether email reminders are sent.
+   **Send a test email to me** checks the mail settings.
+2. **Categories** and **Users** (administrator): add categories (for example leases, IT, insurance) and the people
+   who use the application.
+3. **Partners**: add suppliers and customers, or add them from the contract form.
+4. **Contracts → New contract**: enter the terms as written in the contract. Choose the renewal type, the start
+   and end dates, the renewal period and the notice period. The calculated deadlines appear on the contract page.
+5. **Act on deadlines** from the contract page:
+   - **Record notice** when you have given notice. The contract then ends at the end of the right term, and the
+     reminders change from the notice deadline to the end date.
+   - **Renew** a fixed-term contract or one renewed by decision with a new end date.
+   - **Mark as ended**, **Reopen** (for example if notice was withdrawn) or **Archive** contracts you no longer
+     need to see.
+6. Follow the **Dashboard**, **Deadlines** and **Calendar**, and use **Export CSV** on the contract list for
+   reporting.
+
+## How deadlines are calculated
+
+The short version (details and examples in [docs/deadlines.md](docs/deadlines.md)):
+
+| Renewal type | Deadlines |
+| --- | --- |
+| Fixed term | **Expires** on the end date. |
+| Renews automatically | **Notice deadline** = end of the current term minus the notice period; **Renews** on the day after the term ends. When a term passes, the next one starts automatically. |
+| Renewal by decision | **Renewal decision** = end date minus the notice period; **Expires** on the end date. |
+| Indefinite | No deadlines until notice is given; then **Expires** when the notice period has passed. |
+
+- Each automatic renewal lasts the renewal period: a term that ends on 31 December 2026 renews with a 12-month
+  period until 31 December 2027. Month arithmetic never overflows: one month before 31 March is 28 (or 29)
+  February.
+- **Late notice**: notice given after the notice deadline ends the contract at the end of the following term.
+- The optional **review date** is listed as its own deadline.
+- **Urgency**: overdue (the date has passed), today, soon (within 14 days), upcoming (within 30 days), later.
+- All dates are calendar dates in the application's time zone (`APP_TIMEZONE`, Europe/Helsinki by default).
+
+## Email reminders
+
+### Scheduler
+
+Reminders are sent by the `reminders:send` command, which the Laravel scheduler runs once a day at
+`REMINDER_TIME` (07:00 by default). With Docker Compose the `scheduler` service does this. Elsewhere, add one cron
+entry for the web server user:
+
+```cron
+* * * * * cd /path/to/contract-reminder && php artisan schedule:run >> /dev/null 2>&1
+```
+
+or keep `php artisan schedule:work` running as a service (for example a systemd unit). The dashboard shows a
+warning if the reminders have not run for 36 hours. You can also run the command by hand:
+
+```bash
+php artisan reminders:send --dry-run   # shows what would be sent, sends nothing
+php artisan reminders:send
+```
+
+### Which reminders are sent
+
+- For every deadline except a renewal date, a reminder is sent on each **reminder day** (by default 90, 30, 14, 7
+  and 1 days before). A contract can use the default days, its own days or no reminders.
+- **No duplicates**: each delivery (contract, deadline, date, reminder day, recipient) is recorded before the email
+  is sent, under a unique key, so a reminder is sent at most once, even if the command runs several times or two
+  runs overlap.
+- **Catching up**: if the scheduler was not running on a reminder day, the next run sends the most recent missed
+  reminder (not every missed one). Nothing is sent after the deadline; overdue deadlines are shown on the
+  dashboard instead.
+- **Failures** are retried on the next runs, up to three attempts. The contract page shows the reminder history.
+- **Recipients**: the contract owner (if active and they have not turned reminders off in **My account**) and the
+  contract's additional addresses. A contract with neither goes to the active administrators. Each user receives
+  reminders in their own language.
+- Turning **Send email reminders** off in the settings pauses all reminders.
+
+### SMTP configuration
+
+Mail settings are environment variables, so passwords are never stored in the database:
+
+| Variable | Example | Notes |
+| --- | --- | --- |
+| `MAIL_MAILER` | `smtp` | `log` (default) only writes the messages to the log. |
+| `MAIL_HOST` | `smtp.example.com` | |
+| `MAIL_PORT` | `587` | `587` for STARTTLS, `465` for implicit TLS. |
+| `MAIL_SCHEME` | *(empty)* or `smtps` | Use `smtps` with port 465. |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | | Your SMTP account. |
+| `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | `reminders@example.com` | Sender of the reminders. |
+
+Set `APP_URL` to the address users open, because the reminders link to the contract. After changing the settings,
+use **Settings → Send a test email to me**.
+
+## Configuration
+
+All settings are environment variables (or `.env` lines). The most important ones:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `APP_URL` | `http://localhost:8080` | Public address, used in reminder links. |
+| `APP_KEY` | generated | Encryption key. In Docker it is generated once and kept in `/data/app_key`; set it yourself to manage it elsewhere. |
+| `APP_LOCALE` | `fi` | Default language (`fi` or `en`) for new users, the sign-in page and the sample data. |
+| `APP_TIMEZONE` | `Europe/Helsinki` | Time zone of the deadlines and the reminder time. |
+| `REMINDER_TIME` | `07:00` | Daily time of the reminder run. |
+| `DB_CONNECTION` | `sqlite` | `sqlite` or `pgsql` (with `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`). |
+| `DB_DATABASE` | `/data/database.sqlite` (Docker) | SQLite file or PostgreSQL database name. |
+| `SESSION_LIFETIME` | `120` | Minutes of inactivity before signing out. |
+| `SESSION_SECURE_COOKIE` | `false` | Set to `true` behind HTTPS. |
+| `TRUSTED_PROXIES` | *(none)* | Reverse proxy addresses (comma-separated, or `*`). |
+| `SEED_DEMO_DATA` | `false` | Docker: add the sample data to an empty database at start-up. |
+| `RUN_MIGRATIONS` | `true` | Docker: run database migrations at start-up. |
+| `HTTP_PORT` | `8080` | Compose: host port of the application. |
+
+Organisation name, default reminder days and the reminder switch are changed in **Settings**.
+
+## Roles and permissions
+
+| | Viewer | Editor | Administrator |
+| --- | :---: | :---: | :---: |
+| View contracts, deadlines, calendar and partners; export CSV | ✓ | ✓ | ✓ |
+| Add and edit contracts and partners, record notice, renew, end, archive | | ✓ | ✓ |
+| Delete contracts and partners | | | ✓ |
+| Manage categories, users and settings | | | ✓ |
+| See all confidential contracts | | | ✓ |
+
+A **confidential** contract is visible only to administrators, its owner and the user who created it: it is left
+out of lists, deadlines, the calendar, the dashboard and CSV exports for everyone else, and its page returns 403.
+The last active administrator cannot be demoted or deactivated.
+
+## Architecture
+
+- **Laravel 13** (PHP 8.4+) with **Blade** templates and **Tailwind CSS 4** built by Vite. A few lines of plain
+  JavaScript for confirmations and showing form fields; every page works without it.
+- **SQLite** by default; **PostgreSQL** supported and tested in CI.
+- `app/Deadlines`: the deadline rules (`DeadlineCalculator`, `ContractSchedule`, `ReminderPlanner`). Plain PHP
+  without database access, covered by unit tests.
+- `app/Reminders/ReminderSender` and the `reminders:send` command: delivery with duplicate protection.
+- Each contract stores its calculated current term end, notice deadline and next deadline, so that lists can be
+  sorted and filtered in the database. They are recalculated on every save and by the daily reminder run.
+- Docker: one image (Apache and PHP 8.5, non-root, port 8080) used for both the web application and the
+  scheduler.
+
+```text
+app/
+  Deadlines/        deadline rules (no database)
+  Reminders/        reminder delivery
+  Http/Controllers/ pages and actions        Policies/ permissions
+  Models/ Enums/ Support/ (formatting, CSV, search)
+lang/fi, lang/en    translations
+resources/views     Blade templates          resources/css, resources/js
+tests/Unit          deadline rules           tests/Feature  pages, permissions, reminders, export
+```
+
+## Security
+
+- Sign-in with email and password (bcrypt, at least 10 characters). Five failed attempts lock the account for 15
+  minutes, sign-in is rate limited, and the error message does not reveal whether an account exists.
+- Encrypted, `HttpOnly`, `SameSite=Strict` session cookies (`Secure` with `SESSION_SECURE_COOKIE=true`); sessions
+  end when a user is deactivated or changes their password on another device.
+- CSRF tokens on every form; permissions checked on the server with policies and gates.
+- All input validated on the server. Output escaped in pages and emails (contract text cannot inject Markdown
+  links into reminders); CSV cells that start like formulas are neutralised.
+- Strict Content Security Policy without inline scripts or styles, `X-Frame-Options: DENY`, `nosniff` and a
+  same-origin referrer policy. Pages with contract data are not cached.
+- No external services, CDNs, fonts or telemetry. Mail passwords stay in environment variables.
+
+See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+
+## Backup and restore
+
+All data is in the database: the SQLite file (`/data/database.sqlite` in Docker, `database/database.sqlite`
+otherwise) or your PostgreSQL database. Back up the application key too (`/data/app_key` or `APP_KEY`): without it,
+existing sessions are lost, but no contract data is encrypted with it.
+
+```bash
+# Docker: a consistent copy of the SQLite database while the application runs
+docker compose exec app rm -f /data/backup.sqlite
+docker compose exec app php -r '$db = new PDO("sqlite:/data/database.sqlite"); $db->exec("VACUUM INTO \"/data/backup.sqlite\"");'
+docker compose cp app:/data/backup.sqlite ./contract-reminder-backup.sqlite
+docker compose cp app:/data/app_key ./contract-reminder-app_key
+```
+
+To restore, stop the application, copy the backup over `/data/database.sqlite` (for example with
+`docker compose cp`), and start it again. For PostgreSQL use `pg_dump` and `pg_restore`.
+
+## Development
+
+```bash
+composer install && npm ci
+cp .env.example .env && php artisan key:generate
+touch database/database.sqlite && php artisan migrate --seed
+npm run dev                                  # Vite with hot reload, next to "php artisan serve"
+
+vendor/bin/phpunit                           # tests
+vendor/bin/pint                              # code style
+vendor/bin/phpstan analyse                   # static analysis (Larastan, level 6)
+composer audit && npm audit                  # known vulnerabilities
+php scripts/check-licenses.php               # dependency licences
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). The README screenshots are made with `scripts/screenshots.mjs` from two
+instances with sample data (English and Finnish).
+
+## License
+
+[MIT](LICENSE) © 2026 JSP-IT. The licences of the dependencies are listed in
+[docs/dependency-licenses.md](docs/dependency-licenses.md).

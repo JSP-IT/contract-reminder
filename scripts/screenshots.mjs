@@ -11,7 +11,8 @@ const [enBase = 'http://localhost:8080', fiBase] = process.argv.slice(2);
 const out = fileURLToPath(new URL('../docs/screenshots/', import.meta.url));
 await mkdir(out, { recursive: true });
 
-const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge' });
+// English browser UI, so that date fields use the English format in the English screenshots.
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge', args: ['--lang=en-GB'] });
 const problems = [];
 
 async function session(base, language) {
