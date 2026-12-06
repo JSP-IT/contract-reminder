@@ -22,6 +22,12 @@ services:
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-reminders@example.com}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Contract Reminder}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-contract-reminder}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_PROVIDER_NAME: ${OIDC_PROVIDER_NAME:-}
+      AUTH_LOCAL_LOGIN: ${AUTH_LOCAL_LOGIN:-true}
+      SUITE_URL: ${SUITE_URL:-}
     volumes:
       - data:/data
     restart: unless-stopped
