@@ -14,7 +14,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.1.0.** First release. See the [changelog](CHANGELOG.md).
+> **Status: v0.2.0.** Adds single sign-on (OpenID Connect) and [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -29,6 +29,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 - [Email reminders](#email-reminders)
 - [Configuration](#configuration)
 - [Roles and permissions](#roles-and-permissions)
+- [Single sign-on and JSP Business Suite](#single-sign-on-and-jsp-business-suite)
 - [Architecture](#architecture)
 - [Security](#security)
 - [Backup and restore](#backup-and-restore)
@@ -63,6 +64,8 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 - **Document references**: links or paths to where the signed contract is stored (a document management system or
   a shared drive). Files are not uploaded to the application.
 - **Users and roles**: viewer, editor and administrator. Categories, users and settings are managed in the browser.
+- **Single sign-on** (optional) with Keycloak, Microsoft Entra ID or any other OpenID Connect provider, and a summary
+  for the [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard.
 - **Finnish and English** user interface and emails; each user chooses their language.
 - **Self-hosted**: one Docker image (web application and scheduler), SQLite by default, PostgreSQL supported.
 
@@ -111,6 +114,9 @@ MAIL_FROM_ADDRESS=reminders@example.com
 Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the application behind a reverse proxy that
 terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
 
+Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
+`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.2.0`, or `0.2` for the latest 0.2 release).
+
 ### Sample data
 
 To try the application with fictional data, start it with `SEED_DEMO_DATA=true`:
@@ -137,12 +143,12 @@ Demo data is added only to an empty database (no contracts). Do not use it in pr
 Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
 server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
 
-1. Download `contract-reminder-v0.1.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+1. Download `contract-reminder-v0.2.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
    and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
 2. Extract it and prepare the application:
 
    ```bash
-   cd contract-reminder-v0.1.0
+   cd contract-reminder-v0.2.0
    cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
    php artisan key:generate
    touch database/database.sqlite
@@ -277,6 +283,12 @@ All settings are environment variables (or `.env` lines). The most important one
 | `SEED_DEMO_DATA` | `false` | Docker: add the sample data to an empty database at start-up. |
 | `RUN_MIGRATIONS` | `true` | Docker: run database migrations at start-up. |
 | `HTTP_PORT` | `8080` | Compose: host port of the application. |
+| `OIDC_ISSUER` | *(none)* | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; the redirect addresses are built from `APP_URL`. See [Single sign-on](#single-sign-on-and-jsp-business-suite). |
+| `OIDC_CLIENT_ID` | `contract-reminder` | The application's client id at the provider. |
+| `OIDC_CLIENT_SECRET` | *(none)* | The client secret (or `OIDC_CLIENT_SECRET_FILE` with the path of a file that holds it). |
+| `OIDC_PROVIDER_NAME` | *(none)* | Name on the sign-in button, for example `JSP Business Suite`. |
+| `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, first-run setup and user and password management when single sign-on is on. |
+| `SUITE_URL` | *(none)* | Address of the JSP Business Suite dashboard, linked from the header. |
 
 Organisation name, default reminder days and the reminder switch are changed in **Settings**.
 
@@ -292,7 +304,38 @@ Organisation name, default reminder days and the reminder switch are changed in 
 
 A **confidential** contract is visible only to administrators, its owner and the user who created it: it is left
 out of lists, deadlines, the calendar, the dashboard and CSV exports for everyone else, and its page returns 403.
-The last active administrator cannot be demoted or deactivated.
+The last active administrator cannot be demoted or deactivated in the user administration (roles that come from
+single sign-on are applied as they are).
+
+## Single sign-on and JSP Business Suite
+
+Contract Reminder can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any
+other standard provider. In [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
+you: one sign-in for all the suite's apps, and the suite dashboard shows Contract Reminder's numbers.
+
+Register Contract Reminder at the provider as a confidential client with:
+
+- redirect URI `APP_URL/auth/oidc/callback`, post-logout redirect URI `APP_URL/`;
+- PKCE (`S256`) and the scopes `openid profile email`;
+- the person's roles for the client in the claim `resource_access.<client id>.roles` (Keycloak's client roles):
+  `viewer`, `editor` or `admin`. With several roles the most privileged one counts.
+
+Then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `APP_URL` (see [Configuration](#configuration)).
+The sign-in page gets a single sign-on button. Behind the suite's reverse proxy, set `TRUSTED_PROXIES=*` and
+`SESSION_SECURE_COOKIE=true`.
+
+- **People and roles.** At each sign-in Contract Reminder finds the person's user by the provider's subject, or
+  links an existing user with the same email address if the provider has verified it, or creates a new user without
+  a password. The name, email address and role come from the provider at every sign-in. A person without any of the
+  three roles gets no access. A user deactivated in Contract Reminder stays out.
+- **Single sign-on only.** With `AUTH_LOCAL_LOGIN=false` there is no password sign-in and no first-run setup:
+  people, passwords and roles are managed at the provider. The first person with the `admin` role administers
+  Contract Reminder.
+- **Signing out** also ends the session at the provider.
+- **Suite summary.** `GET /api/suite/summary` answers the suite dashboard with the numbers of overdue deadlines,
+  notice periods ending within 30 days, deadlines within 30 days and active contracts, counted with the person's own
+  permissions. It accepts only the provider's access tokens whose audience includes Contract Reminder's client. See
+  the suite's [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
 
 ## Architecture
 
@@ -312,6 +355,7 @@ app/
   Deadlines/        deadline rules (no database)
   Reminders/        reminder delivery
   Http/Controllers/ pages and actions        Policies/ permissions
+  Oidc/             single sign-on (OpenID Connect) and the JSP Business Suite summary
   Models/ Enums/ Support/ (formatting, CSV, search)
 lang/fi, lang/en    translations
 resources/views     Blade templates          resources/css, resources/js
@@ -320,6 +364,9 @@ tests/Unit          deadline rules           tests/Feature  pages, permissions, 
 
 ## Security
 
+- Single sign-on uses the authorization code flow with PKCE, `state` and `nonce`; ID tokens are checked for their
+  signature, issuer, audience, expiry and nonce. The summary endpoint accepts only signed access tokens for the
+  application's client.
 - Sign-in with email and password (bcrypt, at least 10 characters). Five failed attempts lock the account for 15
   minutes, sign-in is rate limited, and the error message does not reveal whether an account exists.
 - Encrypted, `HttpOnly`, `SameSite=Strict` session cookies (`Secure` with `SESSION_SECURE_COOKIE=true`); sessions

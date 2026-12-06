@@ -15,6 +15,7 @@
             </label>
             <button type="submit" class="btn btn-primary">{{ __('app.save') }}</button>
         </form>
+        @if (\App\Oidc\Settings::localLogin() && $user->hasPassword())
         <form method="POST" action="{{ route('account.password') }}" class="card card-body space-y-4" novalidate>
             @csrf
             @method('PUT')
@@ -26,5 +27,11 @@
             <p class="text-xs text-slate-600">{{ __('account.password_sessions') }}</p>
             <button type="submit" class="btn btn-primary">{{ __('account.change_password') }}</button>
         </form>
+        @elseif ($user->usesSingleSignOn())
+            <section class="card card-body space-y-2" aria-labelledby="sign-in-heading">
+                <h2 id="sign-in-heading">{{ __('sso.sign_in') }}</h2>
+                <p class="text-sm text-slate-700">{{ __('sso.account_note') }}</p>
+            </section>
+        @endif
     </div>
 </x-app-layout>
