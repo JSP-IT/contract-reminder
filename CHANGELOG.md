@@ -18,6 +18,8 @@ All notable changes to this project are documented in this file. The format is b
 - The ids of the feed's deadline items include the date (`deadline:<contract>:<kind>:<date>`), so that they are the
   same in the feed and the agenda and unique over a range of days.
 - Password sign-in and single sign-on never sign in or link a demo user.
+- Reminders are never sent for demo contracts or to demo users and `.invalid` addresses; a real contract owned by a
+  demo user sends its reminders to the administrators.
 
 ## [0.3.0] - 2026-12-07
 

@@ -361,7 +361,9 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   category keeps existing without it, and documents and reminders of demo contracts go with them. Existing data is
   never changed; only an empty organisation name in the settings gets the demo company's name, and it is emptied
   again. The demo users have `.invalid` email addresses and no password, and cannot sign in or be linked by single
-  sign-on.
+  sign-on. Demo data never sends email: the daily reminder run skips demo contracts (their page shows no
+  recipients) and never writes to demo users or `.invalid` addresses; a real contract owned by a demo user sends its
+  reminders to the administrators. The suite summary, feed and agenda show the demo data like any other.
 
 ## Architecture
 
