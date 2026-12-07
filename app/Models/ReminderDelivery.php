@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $error
  * @property CarbonImmutable|null $sent_at
  * @property CarbonImmutable $created_at
+ * @property bool $demo Added by the suite demo (see App\Demo\SuiteDemo).
  */
 #[Fillable(['contract_id', 'user_id', 'recipient', 'deadline_type', 'deadline_on', 'offset_days', 'status', 'attempts', 'error', 'sent_at'])]
 class ReminderDelivery extends Model
@@ -41,6 +42,7 @@ class ReminderDelivery extends Model
             'deadline_type' => DeadlineType::class,
             'deadline_on' => DateOnly::class,
             'sent_at' => 'immutable_datetime',
+            'demo' => 'boolean',
         ];
     }
 

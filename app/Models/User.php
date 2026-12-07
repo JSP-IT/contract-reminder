@@ -25,6 +25,7 @@ use Illuminate\Notifications\Notifiable;
  * @property int $failed_logins
  * @property CarbonImmutable|null $locked_until
  * @property CarbonImmutable|null $last_login_at
+ * @property bool $demo Added by the suite demo (see App\Demo\SuiteDemo).
  */
 #[Fillable(['name', 'email', 'password', 'role', 'locale', 'is_active', 'email_reminders'])]
 #[Hidden(['password', 'remember_token'])]
@@ -45,6 +46,7 @@ class User extends Authenticatable
             'role' => UserRole::class,
             'is_active' => 'boolean',
             'email_reminders' => 'boolean',
+            'demo' => 'boolean',
         ];
     }
 

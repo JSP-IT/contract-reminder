@@ -1,0 +1,301 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Category;
+use App\Models\Contract;
+use App\Models\ContractDocument;
+use App\Models\Partner;
+use App\Models\ReminderDelivery;
+use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use Tests\Support\FakeOidcProvider;
+use Tests\TestCase;
+
+/** GET, POST and DELETE /api/suite/demo: the demo data of the JSP Business Suite (integration contract 1). */
+class SuiteDemoTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const CLIENT_ID = 'contract-reminder';
+
+    /** The models that get demo rows. */
+    private const MODELS = [User::class, Category::class, Partner::class, Contract::class, ContractDocument::class, ReminderDelivery::class, Setting::class];
+
+    private FakeOidcProvider $provider;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // 9.00 in the application's time zone, Europe/Helsinki.
+        $this->travelTo(now()->setDate(2026, 3, 10)->setTime(9, 0));
+    }
+
+    /** @param array<string, string> $query */
+    private function demo(string $method, ?string $token, array $query = [], string $language = 'fi'): TestResponse
+    {
+        $headers = ['Accept' => 'application/json', 'Accept-Language' => $language];
+        if ($token !== null) {
+            $headers['Authorization'] = 'Bearer '.$token;
+        }
+
+        return $this->json($method, '/api/suite/demo'.($query === [] ? '' : '?'.http_build_query($query)), [], $headers);
+    }
+
+    private function token(string $subject, string $email, string $role): string
+    {
+        return $this->provider->sign($this->provider->person($subject, $email, $role));
+    }
+
+    private function adminToken(): string
+    {
+        return $this->token('sub-a', 'admin@example.com', 'admin');
+    }
+
+    private function caller(): User
+    {
+        return User::query()->where('oidc_subject', 'sub-a')->sole();
+    }
+
+    /** The number of demo rows in each table. @return array<string, int> */
+    private function demoRows(): array
+    {
+        return collect(self::MODELS)->mapWithKeys(fn (string $model) => [class_basename($model) => $model::query()->where('demo', true)->count()])->all();
+    }
+
+    public function test_the_endpoint_is_not_there_without_single_sign_on(): void
+    {
+        Http::preventStrayRequests();
+
+        foreach (['GET', 'POST', 'DELETE'] as $method) {
+            $this->demo($method, 'anything')->assertNotFound();
+        }
+    }
+
+    public function test_viewers_and_editors_may_only_look_and_a_missing_token_gets_401(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+
+        foreach (['GET', 'POST', 'DELETE'] as $method) {
+            $this->demo($method, null)->assertUnauthorized()->assertHeader('WWW-Authenticate', 'Bearer');
+            $this->demo($method, 'not.a.token')->assertUnauthorized();
+            $this->demo($method, $this->token('sub-x', 'x@example.com', 'supervisor'))->assertForbidden();
+        }
+        foreach (['viewer', 'editor'] as $role) {
+            $token = $this->token('sub-'.$role, $role.'@example.com', $role);
+            $this->demo('GET', $token)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+                ->assertExactJson(['contract' => 1, 'app' => self::CLIENT_ID, 'demo' => ['present' => false, 'items' => 0]]);
+            $this->demo('POST', $token)->assertForbidden()->assertHeader('Cache-Control', 'no-store, private');
+            $this->demo('DELETE', $token)->assertForbidden();
+        }
+        $this->assertSame(0, Contract::query()->count());
+
+        // A viewer sees the demo data an administrator added, but cannot remove it.
+        $this->demo('POST', $this->adminToken())->assertOk();
+        $viewer = $this->token('sub-viewer', 'viewer@example.com', 'viewer');
+        $this->demo('GET', $viewer)->assertOk()->assertJsonPath('demo.present', true);
+        $this->demo('DELETE', $viewer)->assertForbidden();
+        $this->assertSame(20, Contract::query()->count());
+    }
+
+    public function test_post_adds_marked_demo_data_and_a_second_post_leaves_one_set(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+
+        $started = microtime(true);
+        $response = $this->demo('POST', $this->adminToken())->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertLessThan(2.0, microtime(true) - $started, 'Adding the demo data is fast.');
+
+        $rows = $this->demoRows();
+        $this->assertSame(['User' => 3, 'Category' => 6, 'Partner' => 16, 'Contract' => 20, 'ContractDocument' => 5, 'ReminderDelivery' => 2, 'Setting' => 1], $rows);
+        $response->assertExactJson(['contract' => 1, 'app' => self::CLIENT_ID, 'demo' => ['present' => true, 'items' => array_sum($rows)]]);
+        $this->assertSame(0, Contract::query()->where('demo', false)->count(), 'Every row the demo adds is marked.');
+        $this->assertSame(0, Partner::query()->where('demo', false)->count());
+
+        // The caller is linked like at sign-in, is not a demo user and owns a share of the contracts.
+        $caller = $this->caller();
+        $this->assertFalse($caller->demo);
+        $this->assertSame(['admin@example.com'], User::query()->where('demo', false)->pluck('email')->all());
+        $this->assertSame(9, Contract::query()->where('owner_id', $caller->id)->count());
+
+        // The other people are fictitious demo users who cannot sign in.
+        $people = User::query()->where('demo', true)->orderBy('name')->get();
+        $this->assertSame(['Anna Mäkinen', 'Juha Nieminen', 'Maija Virtanen'], $people->pluck('name')->all());
+        foreach ($people as $person) {
+            $this->assertStringEndsWith('@demo.invalid', $person->email);
+            $this->assertNull($person->getRawOriginal('password'));
+            $this->assertNull($person->oidc_subject);
+            $this->assertFalse($person->email_reminders);
+        }
+
+        // A second POST replaces the set.
+        $this->demo('POST', $this->adminToken())->assertOk()->assertJsonPath('demo.items', array_sum($rows));
+        $this->assertSame($rows, $this->demoRows());
+        $this->assertSame(20, Contract::query()->count());
+        $this->assertSame(1, User::query()->whereRaw('lower(email) = ?', ['maija.virtanen@demo.invalid'])->count());
+
+        $this->demo('GET', $this->adminToken())->assertOk()->assertJsonPath('demo', ['present' => true, 'items' => array_sum($rows)]);
+    }
+
+    public function test_the_demo_does_not_change_real_data(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        $facilities = Category::query()->create(['name' => 'Toimitilat', 'color' => 'rose']);
+        $real = Contract::factory()->fixedUntil('2026-06-30')->create(['title' => 'Real contract', 'category_id' => $facilities->id, 'created_at' => '2026-01-05 10:00:00', 'updated_at' => '2026-01-05 10:00:00']);
+        Setting::current()->update(['organization_name' => 'Oikea Yritys Oy']);
+        $before = [$real->fresh()->toArray(), $facilities->fresh()->toArray()];
+
+        $this->demo('POST', $this->adminToken())->assertOk();
+
+        // The real category of the same name is used, not changed or marked.
+        $this->assertSame($before, [$real->fresh()->toArray(), $facilities->fresh()->toArray()]);
+        $this->assertSame(5, Category::query()->where('demo', true)->count());
+        $this->assertTrue(Contract::query()->where('demo', true)->where('category_id', $facilities->id)->exists());
+        $this->assertSame('Oikea Yritys Oy', Setting::current()->organization_name);
+        $this->assertFalse(Setting::current()->demo);
+
+        $this->demo('DELETE', $this->adminToken())->assertOk()->assertJsonPath('demo', ['present' => false, 'items' => 0]);
+        $this->assertSame($before, [$real->fresh()->toArray(), $facilities->fresh()->toArray()]);
+        $this->assertSame('Oikea Yritys Oy', Setting::current()->organization_name);
+    }
+
+    public function test_delete_removes_only_the_demo_rows_and_keeps_real_records_that_refer_to_them(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        $this->demo('POST', $this->adminToken())->assertOk();
+        $caller = $this->caller();
+        $this->assertSame('Esimerkki Oy', Setting::current()->organization_name);
+
+        // Real records added while the demo data was there, referring to demo records.
+        $maija = User::query()->where('demo', true)->where('name', 'Maija Virtanen')->sole();
+        $partner = Partner::query()->where('demo', true)->firstOrFail();
+        $category = Category::query()->where('demo', true)->firstOrFail();
+        $real = Contract::factory()->fixedUntil('2026-04-30')->create([
+            'title' => 'Real contract', 'owner_id' => $maija->id, 'created_by' => $maija->id,
+            'partner_id' => $partner->id, 'category_id' => $category->id,
+        ]);
+        $delivery = ReminderDelivery::query()->create([
+            'contract_id' => $real->id, 'user_id' => $maija->id, 'recipient' => 'someone@example.com', 'deadline_type' => 'expiry',
+            'deadline_on' => '2026-04-30', 'offset_days' => 30, 'status' => ReminderDelivery::SENT, 'sent_at' => now(),
+        ]);
+        $demoContract = Contract::query()->where('demo', true)->firstOrFail();
+        $demoContract->documents()->create(['label' => 'Added to a demo contract', 'location' => 'https://docs.example.com/x.pdf']);
+        $realPartner = Partner::factory()->create(['name' => 'Real partner']);
+
+        $this->demo('DELETE', $this->adminToken())->assertOk()
+            ->assertExactJson(['contract' => 1, 'app' => self::CLIENT_ID, 'demo' => ['present' => false, 'items' => 0]]);
+
+        $this->assertSame(array_fill_keys(array_map('class_basename', self::MODELS), 0), $this->demoRows());
+        $this->assertSame([$real->id], Contract::query()->pluck('id')->all());
+        $real->refresh();
+        $this->assertSame([null, null, null, null], [$real->owner_id, $real->created_by, $real->partner_id, $real->category_id]);
+        $this->assertNull($delivery->fresh()->user_id);
+        $this->assertSame([$caller->id], User::query()->pluck('id')->all());
+        $this->assertSame([$realPartner->id], Partner::query()->pluck('id')->all());
+        $this->assertSame(0, Category::query()->count());
+        $this->assertSame(0, ContractDocument::query()->count(), 'Documents of a demo contract go with it.');
+        $this->assertNull(Setting::current()->organization_name);
+        $this->assertFalse(Setting::current()->demo);
+
+        // The application works as before.
+        $this->actingAs($caller);
+        $this->get(route('dashboard'))->assertOk();
+        $this->get(route('contracts.index'))->assertOk()->assertSee('Real contract');
+        $this->get(route('contracts.show', $real))->assertOk();
+        $this->get(route('partners.index'))->assertOk();
+        $this->get(route('deadlines'))->assertOk();
+        $this->get(route('calendar'))->assertOk();
+
+        // DELETE without demo data changes nothing.
+        $this->demo('DELETE', $this->adminToken())->assertOk()->assertJsonPath('demo.items', 0);
+    }
+
+    public function test_after_post_the_summary_and_todays_feed_have_something_for_the_caller(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        $token = $this->adminToken();
+        $this->demo('POST', $token, ['tz' => 'Europe/Helsinki'], 'en')->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$token, 'Accept-Language' => 'en'];
+
+        $summary = collect($this->get('/api/suite/summary', $headers)->assertOk()->json('items'))->keyBy('id');
+        $this->assertSame(
+            ['overdue' => [3, 'danger'], 'notice_due' => [3, 'warning'], 'due_soon' => [9, 'warning'], 'active_contracts' => [18, 'neutral']],
+            $summary->map(fn (array $i) => [$i['value'], $i['tone']])->all(),
+        );
+
+        $feed = collect($this->get('/api/suite/feed', $headers)->assertOk()->assertJsonPath('date', '2026-03-10')->json('items'));
+        $agenda = $feed->where('kind', 'agenda');
+        $this->assertSame([
+            'Notice deadline: Accounting software subscription',
+            'Review date: Occupational health care',
+            'Contract ends: Fixed-term waste management',
+        ], $agenda->pluck('title')->all());
+        $this->assertSame(2, $agenda->filter(fn (array $i) => str_contains($i['detail'] ?? '', 'Owner: Test sub-a'))->count(), 'The caller owns two of the day\'s deadlines.');
+
+        $activity = $feed->where('kind', 'activity')->values();
+        $this->assertSame(['Contract added: Coffee machine rental', 'Contract added: Cloud backup service'], $activity->pluck('title')->all());
+        $this->assertSame(['2026-03-10T07:25:00+02:00', '2026-03-10T08:40:00+02:00'], $activity->pluck('time')->all());
+        $this->assertSame(['Added by Maija Virtanen', 'Added by Test sub-a'], $activity->pluck('detail')->all());
+
+        // The demo users and the caller show up on the application's own pages too.
+        $this->actingAs($this->caller())->get(route('contracts.index'))->assertOk()->assertSee('Maija Virtanen')->assertSee('Test sub-a');
+    }
+
+    public function test_the_demo_users_cannot_sign_in_or_be_linked_by_single_sign_on(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        $this->demo('POST', $this->adminToken())->assertOk();
+        $maija = User::query()->where('demo', true)->where('name', 'Maija Virtanen')->sole();
+
+        // No password: no password is valid, and one that an administrator sets is refused too.
+        $this->post(route('login'), ['email' => $maija->email, 'password' => 'anything at all'])->assertSessionHasErrors('email');
+        $maija->forceFill(['password' => 'a password set later'])->save();
+        $this->post(route('login'), ['email' => $maija->email, 'password' => 'a password set later'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        // A token with the demo user's address, even a verified one, is not linked to the demo user.
+        $this->get('/api/suite/summary', ['Authorization' => 'Bearer '.$this->token('sub-m', $maija->email, 'editor')])->assertForbidden();
+        $this->assertNull($maija->fresh()->oidc_subject);
+        $this->assertSame(0, User::query()->where('oidc_subject', 'sub-m')->count());
+    }
+
+    public function test_the_content_is_in_the_requested_language(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+
+        $this->demo('POST', $this->adminToken(), [], 'en-GB,en;q=0.8')->assertOk();
+        $this->assertTrue(Contract::query()->where('title', 'Office lease')->exists());
+        $this->assertTrue(Category::query()->where('name', 'Facilities')->exists());
+        $this->assertSame('Example Ltd', Setting::current()->organization_name);
+        $this->assertSame('en', User::query()->where('demo', true)->value('locale'));
+
+        $this->demo('POST', $this->adminToken(), [], 'fi')->assertOk();
+        $this->assertTrue(Contract::query()->where('title', 'Toimitilan vuokrasopimus')->exists());
+        $this->assertFalse(Contract::query()->where('title', 'Office lease')->exists());
+        $this->assertSame('Esimerkki Oy', Setting::current()->organization_name);
+
+        // Other languages get the application's default language, Finnish.
+        $this->demo('POST', $this->adminToken(), [], 'de-DE')->assertOk();
+        $this->assertTrue(Contract::query()->where('title', 'Toimitilan vuokrasopimus')->exists());
+    }
+
+    public function test_the_dates_are_relative_to_today_in_the_requested_time_zone(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        $token = $this->adminToken();
+
+        $this->demo('POST', $token, ['tz' => 'Mars/Olympus'])->assertStatus(400)->assertJsonPath('message', 'invalid tz');
+        $this->assertSame(0, Contract::query()->count());
+
+        // At 9.00 in Helsinki it is still 9 March in Honolulu.
+        $this->demo('POST', $token, ['tz' => 'Pacific/Honolulu'], 'en')->assertOk();
+        $this->assertSame('2026-04-08', Contract::query()->where('title', 'Accounting software subscription')->sole()->end_date->toDateString());
+
+        $feed = collect($this->get('/api/suite/feed?date=2026-03-09&tz=Pacific/Honolulu', ['Authorization' => 'Bearer '.$token, 'Accept-Language' => 'en'])->assertOk()->json('items'));
+        $this->assertContains('Notice deadline: Accounting software subscription', $feed->pluck('title')->all());
+        $this->assertSame(['2026-03-09T19:25:00-10:00', '2026-03-09T20:40:00-10:00'], $feed->where('kind', 'activity')->pluck('time')->values()->all());
+    }
+}

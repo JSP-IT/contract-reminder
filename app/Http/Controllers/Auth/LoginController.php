@@ -68,9 +68,10 @@ class LoginController extends Controller
         }
 
         // Always check a hash, so that the response time does not reveal whether the account exists. Users created by
-        // single sign-on have no password, so no password is valid for them.
+        // single sign-on have no password, so no password is valid for them. Demo users of the suite demo never sign
+        // in, not even with a password set later.
         $valid = Hash::check($credentials['password'], $user->password ?? Hash::make(Str::random(32)));
-        if ($user === null || ! $valid || ! $user->is_active) {
+        if ($user === null || ! $valid || ! $user->is_active || $user->demo) {
             if ($user !== null && ! $valid) {
                 $failures = $user->failed_logins + 1;
                 $user->forceFill($failures >= self::MAX_FAILURES
