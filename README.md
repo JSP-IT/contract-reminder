@@ -14,7 +14,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.2.1.** With single sign-on only, the sign-in page goes straight to single sign-on. See the [changelog](CHANGELOG.md).
+> **Status: v0.3.0.** Adds the day's deadlines and today's new contracts to the "Today" feed of the [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -115,7 +115,7 @@ Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the applic
 terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.2.1`, or `0.2` for the latest 0.2 release).
+`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.3.0`, or `0.3` for the latest 0.3 release).
 
 ### Sample data
 
@@ -143,12 +143,12 @@ Demo data is added only to an empty database (no contracts). Do not use it in pr
 Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
 server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
 
-1. Download `contract-reminder-v0.2.1.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+1. Download `contract-reminder-v0.3.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
    and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
 2. Extract it and prepare the application:
 
    ```bash
-   cd contract-reminder-v0.2.1
+   cd contract-reminder-v0.3.0
    cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
    php artisan key:generate
    touch database/database.sqlite
@@ -311,7 +311,8 @@ single sign-on are applied as they are).
 
 Contract Reminder can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any
 other standard provider. In [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
-you: one sign-in for all the suite's apps, and the suite dashboard shows Contract Reminder's numbers.
+you: one sign-in for all the suite's apps, and the suite dashboard shows Contract Reminder's numbers and, in its
+"Today" feed, the day's deadlines.
 
 Register Contract Reminder at the provider as a confidential client with:
 
@@ -338,6 +339,10 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   notice periods ending within 30 days, deadlines within 30 days and active contracts, counted with the person's own
   permissions. It accepts only the provider's access tokens whose audience includes Contract Reminder's client. See
   the suite's [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
+- **Suite feed.** `GET /api/suite/feed?date=YYYY-MM-DD&tz=<time zone>` answers the suite dashboard's "Today" feed
+  with the same tokens: the notice, renewal decision, end and review deadlines of the day of the contracts the person
+  can see (their own contracts first; renewal dates are left out), and the contracts the person can see that were
+  added during the day. Without `date` and `tz` it uses today in the application's time zone (`APP_TIMEZONE`).
 
 ## Architecture
 

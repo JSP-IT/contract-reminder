@@ -25,4 +25,13 @@ return [
         'due_soon' => 'Deadlines within 30 days',
         'active_contracts' => 'Active contracts',
     ],
+    'feed' => [
+        'notice' => 'Notice deadline: :title',
+        'decision' => 'Renewal decision due: :title',
+        'expiry' => 'Contract ends: :title',
+        'review' => 'Review date: :title',
+        'owner' => 'Owner: :name',
+        'added' => 'Contract added: :title',
+        'added_by' => 'Added by :name',
+    ],
 ];

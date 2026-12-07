@@ -6,16 +6,9 @@ use App\Deadlines\DeadlineBoard;
 use App\Deadlines\DeadlineItem;
 use App\Enums\DeadlineType;
 use App\Enums\Urgency;
-use App\Enums\UserRole;
-use App\Http\Controllers\Controller;
 use App\Models\Contract;
 use App\Models\User;
-use App\Oidc\InvalidToken;
-use App\Oidc\LinkingRefused;
-use App\Oidc\OidcClient;
-use App\Oidc\ProviderUnavailable;
 use App\Oidc\Settings;
-use App\Oidc\UserLinker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -24,49 +17,19 @@ use Illuminate\Http\Request;
  * contract 1). The caller sends the person's access token from the provider; the numbers are counted with the
  * person's own permissions, exactly as the dashboard and the deadline list count them.
  */
-class SuiteSummaryController extends Controller
+class SuiteSummaryController extends SuiteController
 {
-    public const CONTRACT = 1;
-
     /** Days ahead that the "within 30 days" items count, like the dashboard's "needs attention" list. */
     public const DAYS = 30;
 
-    public function __invoke(Request $request, OidcClient $oidc, UserLinker $linker, DeadlineBoard $board): JsonResponse
+    public function __invoke(Request $request, DeadlineBoard $board): JsonResponse
     {
-        abort_unless(Settings::enabled(), 404);
-
-        $token = $request->bearerToken();
-        if ($token === null || trim($token) === '') {
-            return $this->error(401, 'missing bearer token', 'Bearer');
-        }
-        try {
-            $claims = $oidc->verifyAccessToken(trim($token));
-        } catch (ProviderUnavailable) {
-            return $this->error(503, 'single sign-on provider is not reachable');
-        } catch (InvalidToken) {
-            return $this->error(401, 'invalid token', 'Bearer error="invalid_token"');
+        $user = $this->person($request);
+        if ($user instanceof JsonResponse) {
+            return $user;
         }
 
-        $role = UserRole::fromProviderRoles($claims->roles);
-        if ($role === null) {
-            return $this->error(403, 'no access');
-        }
-        try {
-            $user = $linker->link($claims, $role);
-        } catch (LinkingRefused) {
-            return $this->error(403, 'no access');
-        }
-        if (! $user->is_active) {
-            return $this->error(403, 'no access');
-        }
-
-        $locale = $request->getPreferredLanguage([config('app.locale'), ...array_diff(config('app.supported_locales'), [config('app.locale')])]);
-
-        return response()->json([
-            'contract' => self::CONTRACT,
-            'app' => Settings::clientId(),
-            'items' => $this->items($user, $board, (string) $locale),
-        ])->header('Cache-Control', 'no-store');
+        return $this->answer(['items' => $this->items($user, $board, $this->locale($request))]);
     }
 
     /** @return list<array{id: string, label: string, value: int, tone: string, url: string}> */
@@ -96,12 +59,5 @@ class SuiteSummaryController extends Controller
             $item('due_soon', $upcoming->count(), 'warning', route('deadlines', ['range' => self::DAYS], false)),
             $item('active_contracts', $active, 'neutral', route('contracts.index', [], false)),
         ];
-    }
-
-    private function error(int $status, string $message, ?string $challenge = null): JsonResponse
-    {
-        $response = response()->json(['message' => $message], $status)->header('Cache-Control', 'no-store');
-
-        return $challenge === null ? $response : $response->header('WWW-Authenticate', $challenge);
     }
 }
