@@ -25,4 +25,13 @@ return [
         'due_soon' => 'Määräajat 30 päivän sisällä',
         'active_contracts' => 'Voimassa olevat sopimukset',
     ],
+    'feed' => [
+        'notice' => 'Irtisanomisen määräaika: :title',
+        'decision' => 'Uusimispäätöksen määräaika: :title',
+        'expiry' => 'Sopimus päättyy: :title',
+        'review' => 'Tarkistuspäivä: :title',
+        'owner' => 'Vastuuhenkilö: :name',
+        'added' => 'Sopimus lisätty: :title',
+        'added_by' => 'Lisääjä: :name',
+    ],
 ];
