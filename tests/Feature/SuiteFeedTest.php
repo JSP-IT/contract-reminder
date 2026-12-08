@@ -212,7 +212,7 @@ class SuiteFeedTest extends TestCase
             'time' => '2026-03-10T01:30:00+02:00',
             'allDay' => false,
             'title' => 'Sopimus lisätty: Early',
-            'detail' => 'Lisääjä: Carl Creator',
+            'detail' => 'Lisäsi Carl Creator',
             'tone' => 'neutral',
             'url' => FakeOidcProvider::BASE_URL.'/contracts/'.$early->id,
         ], $items['contract:'.$early->id.':added']);
