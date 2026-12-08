@@ -129,7 +129,7 @@ class SuiteFeedTest extends TestCase
         // The person's own contract first, then the notice deadline before the end of a contract.
         $this->assertSame([
             [
-                'id' => 'deadline:'.$mine->id.':expiry',
+                'id' => 'deadline:'.$mine->id.':expiry:2026-03-20',
                 'kind' => 'agenda',
                 'time' => '2026-03-20T00:00:00+02:00',
                 'allDay' => true,
@@ -139,7 +139,7 @@ class SuiteFeedTest extends TestCase
                 'url' => FakeOidcProvider::BASE_URL.'/contracts/'.$mine->id,
             ],
             [
-                'id' => 'deadline:'.$notice->id.':notice',
+                'id' => 'deadline:'.$notice->id.':notice:2026-03-20',
                 'kind' => 'agenda',
                 'time' => '2026-03-20T00:00:00+02:00',
                 'allDay' => true,
@@ -148,7 +148,7 @@ class SuiteFeedTest extends TestCase
                 'url' => FakeOidcProvider::BASE_URL.'/contracts/'.$notice->id,
             ],
             [
-                'id' => 'deadline:'.$expiry->id.':expiry',
+                'id' => 'deadline:'.$expiry->id.':expiry:2026-03-20',
                 'kind' => 'agenda',
                 'time' => '2026-03-20T00:00:00+02:00',
                 'allDay' => true,
@@ -173,7 +173,7 @@ class SuiteFeedTest extends TestCase
 
         $response = $this->feed($this->token('sub-v', 'v@example.com', 'viewer'))->assertOk()->assertJsonPath('date', '2026-03-10');
 
-        $this->assertSame(['deadline:'.$today->id.':expiry'], array_keys($this->items($response)));
+        $this->assertSame(['deadline:'.$today->id.':expiry:2026-03-10'], array_keys($this->items($response)));
         $this->assertSame('2026-03-10T00:00:00+02:00', $response->json('items.0.time'));
     }
 
@@ -185,9 +185,9 @@ class SuiteFeedTest extends TestCase
         $secret = $this->contract('2026-03-10 08:00:00', ['title' => 'Secret', 'end_date' => '2026-03-10', 'is_confidential' => true, 'owner_id' => $owner->id, 'created_by' => $owner->id]);
         $ids = fn (string $sub, string $email, string $role) => array_keys($this->items($this->feed($this->token($sub, $email, $role))));
 
-        $this->assertSame(['deadline:'.$public->id.':expiry'], $ids('sub-v', 'viewer@example.com', 'viewer'));
-        $this->assertSame(['deadline:'.$secret->id.':expiry', 'deadline:'.$public->id.':expiry', 'contract:'.$secret->id.':added'], $ids('sub-o', 'owner@example.com', 'editor'));
-        $this->assertEqualsCanonicalizing(['deadline:'.$public->id.':expiry', 'deadline:'.$secret->id.':expiry', 'contract:'.$secret->id.':added'], $ids('sub-a', 'admin@example.com', 'admin'));
+        $this->assertSame(['deadline:'.$public->id.':expiry:2026-03-10'], $ids('sub-v', 'viewer@example.com', 'viewer'));
+        $this->assertSame(['deadline:'.$secret->id.':expiry:2026-03-10', 'deadline:'.$public->id.':expiry:2026-03-10', 'contract:'.$secret->id.':added'], $ids('sub-o', 'owner@example.com', 'editor'));
+        $this->assertEqualsCanonicalizing(['deadline:'.$public->id.':expiry:2026-03-10', 'deadline:'.$secret->id.':expiry:2026-03-10', 'contract:'.$secret->id.':added'], $ids('sub-a', 'admin@example.com', 'admin'));
 
         // The viewer cannot open the confidential contract in the application either.
         $viewer = User::query()->where('oidc_subject', 'sub-v')->sole();

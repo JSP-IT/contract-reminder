@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Deadlines\DeadlineBoard;
+use App\Deadlines\DeadlineItem;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -18,14 +20,22 @@ use Illuminate\Http\Request;
 
 /**
  * What the JSP Business Suite endpoints (integration contract 1) share: the person from the bearer access token, the
- * language from Accept-Language, the uncached JSON answers and the day and items of the feed. The endpoints are there
- * only with single sign-on on.
+ * language from Accept-Language, the uncached JSON answers, the day and time zone of a request and the items of the
+ * feed, whose deadline items the agenda shares. The endpoints are there only with single sign-on on.
  */
 abstract class SuiteController extends Controller
 {
     public const CONTRACT = 1;
 
     public const MAX_FEED_ITEMS = 50;
+
+    /** Deadlines on the agenda, most important first, with their tone. Renewals only follow a missed notice deadline. */
+    private const AGENDA_TONES = [
+        'notice' => 'danger',
+        'decision' => 'danger',
+        'expiry' => 'warning',
+        'review' => 'warning',
+    ];
 
     public function __construct(private readonly OidcClient $oidc, private readonly UserLinker $linker) {}
 
@@ -80,13 +90,33 @@ abstract class SuiteController extends Controller
      */
     protected function day(Request $request): CarbonImmutable|JsonResponse
     {
+        $zone = $this->zone($request);
+        if ($zone instanceof JsonResponse) {
+            return $zone;
+        }
+
+        return self::date($request->query('date', CarbonImmutable::now($zone)->toDateString()), $zone) ?? $this->error(400, 'invalid date');
+    }
+
+    /**
+     * The time zone of the request: the IANA time zone `tz`, by default the application's time zone, or the 400
+     * response for an invalid one.
+     */
+    protected function zone(Request $request): string|JsonResponse
+    {
         $zone = $request->query('tz', config('app.timezone'));
         if (! is_string($zone) || ! in_array($zone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
             return $this->error(400, 'invalid tz');
         }
-        $date = $request->query('date', CarbonImmutable::now($zone)->toDateString());
+
+        return $zone;
+    }
+
+    /** The start of the day $date (YYYY-MM-DD) in the time zone, or null when $date is not a valid date. */
+    protected static function date(mixed $date, string $zone): ?CarbonImmutable
+    {
         if (! is_string($date) || preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) !== 1 || ! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
-            return $this->error(400, 'invalid date');
+            return null;
         }
 
         return CarbonImmutable::parse($date, $zone)->startOfDay();
@@ -112,18 +142,70 @@ abstract class SuiteController extends Controller
     }
 
     /**
+     * The agenda items of the days from $from to $to (the starts of the days in the requested time zone): the
+     * notice, renewal decision, end and review deadlines of the contracts the person can see, as in the calendar, all
+     * day. Renewal dates are left out, as on the dashboard. The feed and the agenda endpoint share these items, so an
+     * item has the same id in both: the contract, the kind of deadline and the date.
+     *
+     * The sort key puts the person's own contracts first within a day, then the most important kind of deadline.
+     *
+     * @return list<array{sort: array<int, int|string>, item: array<string, mixed>}>
+     */
+    protected function deadlines(User $user, DeadlineBoard $board, CarbonImmutable $from, CarbonImmutable $to, string $locale): array
+    {
+        // Deadlines are calendar dates.
+        $calendar = fn (CarbonImmutable $day) => CarbonImmutable::parse($day->toDateString())->startOfDay();
+        $order = array_keys(self::AGENDA_TONES);
+
+        return $board->between($user, $calendar($from), $calendar($to))
+            ->filter(fn (DeadlineItem $i) => isset(self::AGENDA_TONES[$i->deadline->type->value]))
+            ->map(function (DeadlineItem $i) use ($user, $from, $order, $locale) {
+                $type = $i->deadline->type->value;
+                $date = $i->deadline->date->toDateString();
+                $time = CarbonImmutable::parse($date, $from->getTimezone())->startOfDay();
+
+                return [
+                    'sort' => [$time->getTimestamp(), $i->contract->owner_id === $user->id ? 0 : 1, (int) array_search($type, $order, true), $i->contract->title],
+                    'item' => $this->feedItem(
+                        'deadline:'.$i->contract->id.':'.$type.':'.$date,
+                        'agenda',
+                        $time,
+                        true,
+                        __('sso.feed.'.$type, ['title' => $i->contract->title], $locale),
+                        implode(' · ', array_filter([
+                            $i->contract->partner?->name,
+                            $i->contract->owner === null ? null : __('sso.feed.owner', ['name' => $i->contract->owner->name], $locale),
+                        ])),
+                        self::AGENDA_TONES[$type],
+                        route('contracts.show', $i->contract, false),
+                    ),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The items of the rows in the order of their sort keys (the time first), at most $max.
+     *
+     * @param  list<array{sort: array<int, int|string>, item: array<string, mixed>}>  $rows
+     * @return list<array<string, mixed>>
+     */
+    protected static function sorted(array $rows, int $max): array
+    {
+        usort($rows, fn (array $a, array $b) => $a['sort'] <=> $b['sort']);
+
+        return array_map(fn (array $row) => $row['item'], array_slice($rows, 0, $max));
+    }
+
+    /**
      * The feed answer: the items in the order of their sort keys (the time first), at most MAX_FEED_ITEMS.
      *
      * @param  list<array{sort: array<int, int|string>, item: array<string, mixed>}>  $rows
      */
     protected function feed(CarbonImmutable $day, array $rows): JsonResponse
     {
-        usort($rows, fn (array $a, array $b) => $a['sort'] <=> $b['sort']);
-
-        return $this->answer([
-            'date' => $day->toDateString(),
-            'items' => array_map(fn (array $row) => $row['item'], array_slice($rows, 0, self::MAX_FEED_ITEMS)),
-        ]);
+        return $this->answer(['date' => $day->toDateString(), 'items' => self::sorted($rows, self::MAX_FEED_ITEMS)]);
     }
 
     /**

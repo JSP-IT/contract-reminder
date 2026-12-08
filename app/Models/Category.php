@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $name
  * @property string $color
  * @property string|null $description
+ * @property bool $demo Added by the suite demo (see App\Demo\SuiteDemo).
  */
 #[Fillable(['name', 'color', 'description'])]
 class Category extends Model
@@ -22,6 +23,11 @@ class Category extends Model
 
     /** Colours available for categories. Each has matching classes in resources/css/app.css. */
     public const COLORS = ['slate', 'blue', 'teal', 'green', 'amber', 'orange', 'rose', 'violet'];
+
+    protected function casts(): array
+    {
+        return ['demo' => 'boolean'];
+    }
 
     /** @return HasMany<Contract, $this> */
     public function contracts(): HasMany

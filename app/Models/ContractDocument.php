@@ -14,10 +14,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $contract_id
  * @property string $label
  * @property string $location
+ * @property bool $demo Added by the suite demo (see App\Demo\SuiteDemo).
  */
 #[Fillable(['label', 'location'])]
 class ContractDocument extends Model
 {
+    protected function casts(): array
+    {
+        return ['demo' => 'boolean'];
+    }
+
     /** @return BelongsTo<Contract, $this> */
     public function contract(): BelongsTo
     {

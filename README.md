@@ -14,7 +14,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.3.0.** Adds the day's deadlines and today's new contracts to the "Today" feed of the [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard. See the [changelog](CHANGELOG.md).
+> **Status: v0.4.0.** Adds demo data that a [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) administrator can add and remove again, and the deadlines of a range of days for the suite's calendars. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -64,8 +64,9 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 - **Document references**: links or paths to where the signed contract is stored (a document management system or
   a shared drive). Files are not uploaded to the application.
 - **Users and roles**: viewer, editor and administrator. Categories, users and settings are managed in the browser.
-- **Single sign-on** (optional) with Keycloak, Microsoft Entra ID or any other OpenID Connect provider, and a summary
-  for the [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard.
+- **Single sign-on** (optional) with Keycloak, Microsoft Entra ID or any other OpenID Connect provider, and a summary,
+  the day's deadlines, an agenda and removable demo data for the
+  [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Finnish and English** user interface and emails; each user chooses their language.
 - **Self-hosted**: one Docker image (web application and scheduler), SQLite by default, PostgreSQL supported.
 
@@ -115,7 +116,7 @@ Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the applic
 terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.3.0`, or `0.3` for the latest 0.3 release).
+`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.4.0`, or `0.4` for the latest 0.4 release).
 
 ### Sample data
 
@@ -136,19 +137,20 @@ the dashboard always shows overdue, current and upcoming deadlines. The data is 
 | `viewer@example.com` | Viewer | `demo-password` |
 
 Demo data is added only to an empty database (no contracts). Do not use it in production; to start over, run
-`docker compose down -v`, which **deletes all data**.
+`docker compose down -v`, which **deletes all data**. In [JSP Business Suite](#single-sign-on-and-jsp-business-suite),
+an administrator can instead add marked demo data next to real data and remove it again from the suite.
 
 ### From a release
 
 Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
 server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
 
-1. Download `contract-reminder-v0.3.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+1. Download `contract-reminder-v0.4.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
    and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
 2. Extract it and prepare the application:
 
    ```bash
-   cd contract-reminder-v0.3.0
+   cd contract-reminder-v0.4.0
    cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
    php artisan key:generate
    touch database/database.sqlite
@@ -311,8 +313,8 @@ single sign-on are applied as they are).
 
 Contract Reminder can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any
 other standard provider. In [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
-you: one sign-in for all the suite's apps, and the suite dashboard shows Contract Reminder's numbers and, in its
-"Today" feed, the day's deadlines.
+you: one sign-in for all the suite's apps, the suite dashboard shows Contract Reminder's numbers and, in its
+"Today" feed, the day's deadlines, and an administrator can fill the app with demo data and remove it again.
 
 Register Contract Reminder at the provider as a confidential client with:
 
@@ -343,6 +345,25 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   with the same tokens: the notice, renewal decision, end and review deadlines of the day of the contracts the person
   can see (their own contracts first; renewal dates are left out), and the contracts the person can see that were
   added during the day. Without `date` and `tz` it uses today in the application's time zone (`APP_TIMEZONE`).
+- **Suite agenda.** `GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<time zone>` gives the same deadline
+  items as the feed for every day from `from` to `to` (at most 92 days, at most 500 items, sorted by time), with
+  the same tokens and permissions, for the suite's calendars. Recurring renewal terms are expanded within the
+  range. An item has the same id as in the feed for that day (`deadline:<contract>:<kind>:<date>`). `tz` defaults
+  to `APP_TIMEZONE`; a missing or invalid `from` or `to`, `to` before `from`, a longer range or an invalid `tz`
+  gives 400.
+- **Suite demo data.** `GET /api/suite/demo` (any role) tells whether demo data is there and how many rows it has.
+  `POST /api/suite/demo?tz=<time zone>` (the `admin` role) adds a fresh set: about twenty contracts of a small
+  Finnish company with their partners, categories and documents, three fictitious colleagues and reminder history,
+  dated relative to today in `tz` (overdue, today, this week, this month and later), in the language of
+  `Accept-Language`. The administrator who adds it owns part of the contracts. A second POST replaces the set.
+  `DELETE /api/suite/demo` (the `admin` role) removes it. Every demo row is marked in the database (a `demo`
+  column), so DELETE removes exactly the demo data: a real contract that was given a demo owner, partner or
+  category keeps existing without it, and documents and reminders of demo contracts go with them. Existing data is
+  never changed; only an empty organisation name in the settings gets the demo company's name, and it is emptied
+  again. The demo users have `.invalid` email addresses and no password, and cannot sign in or be linked by single
+  sign-on. Demo data never sends email: the daily reminder run skips demo contracts (their page shows no
+  recipients) and never writes to demo users or `.invalid` addresses; a real contract owned by a demo user sends its
+  reminders to the administrators. The suite summary, feed and agenda show the demo data like any other.
 
 ## Architecture
 
@@ -363,6 +384,7 @@ app/
   Reminders/        reminder delivery
   Http/Controllers/ pages and actions        Policies/ permissions
   Oidc/             single sign-on (OpenID Connect) and the JSP Business Suite summary
+  Demo/             demo data of the JSP Business Suite
   Models/ Enums/ Support/ (formatting, CSV, search)
 lang/fi, lang/en    translations
 resources/views     Blade templates          resources/css, resources/js
@@ -372,8 +394,9 @@ tests/Unit          deadline rules           tests/Feature  pages, permissions, 
 ## Security
 
 - Single sign-on uses the authorization code flow with PKCE, `state` and `nonce`; ID tokens are checked for their
-  signature, issuer, audience, expiry and nonce. The summary endpoint accepts only signed access tokens for the
-  application's client.
+  signature, issuer, audience, expiry and nonce. The suite endpoints accept only signed access tokens for the
+  application's client; only administrators can add or remove the suite's demo data, which is marked in the
+  database and removed by that mark only.
 - Sign-in with email and password (bcrypt, at least 10 characters). Five failed attempts lock the account for 15
   minutes, sign-in is rate limited, and the error message does not reveal whether an account exists.
 - Encrypted, `HttpOnly`, `SameSite=Strict` session cookies (`Secure` with `SESSION_SECURE_COOKIE=true`); sessions

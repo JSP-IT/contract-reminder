@@ -17,7 +17,8 @@ use Illuminate\Support\Str;
  *  3. otherwise a new user without a password.
  *
  * The provider decides the role, so the last-administrator check of the user administration does not apply. A
- * deactivated user stays deactivated; the caller refuses them.
+ * deactivated user stays deactivated; the caller refuses them. Demo users of the suite demo (see App\Demo\SuiteDemo)
+ * are never linked.
  */
 final class UserLinker
 {
@@ -55,8 +56,9 @@ final class UserLinker
 
             $user = User::query()->whereRaw('lower(email) = ?', [$email])->first();
             if ($user !== null) {
-                // Linked to another single sign-on account, or the provider has not verified the address.
-                if ($user->oidc_subject !== null || ! $claims->emailVerified) {
+                // Linked to another single sign-on account, the provider has not verified the address, or a demo user
+                // of the suite demo, which nobody can become.
+                if ($user->oidc_subject !== null || ! $claims->emailVerified || $user->demo) {
                     throw new LinkingRefused('email_conflict');
                 }
                 $user->forceFill(['oidc_subject' => $claims->subject, 'name' => $name, 'role' => $role])->save();

@@ -6,6 +6,21 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
+### Added
+
+- `GET /api/suite/agenda`: the feed's deadline items for a range of days, for the JSP Business Suite calendars.
+- `GET`, `POST`, `DELETE /api/suite/demo`: marked demo data that suite administrators add and remove again.
+
+### Changed
+
+- The ids of the feed's deadline items include the date (`deadline:<contract>:<kind>:<date>`), so that they are the
+  same in the feed and the agenda and unique over a range of days.
+- Password sign-in and single sign-on never sign in or link a demo user.
+- Reminders are never sent for demo contracts or to demo users and `.invalid` addresses; a real contract owned by a
+  demo user sends its reminders to the administrators.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added
@@ -72,7 +87,8 @@ First release.
 - Docker image and Compose setup with a scheduler service; SQLite by default, PostgreSQL supported.
 - Sample data (`SEED_DEMO_DATA=true` or `php artisan db:seed`).
 
-[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/JSP-IT/contract-reminder/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.1.0...v0.2.0

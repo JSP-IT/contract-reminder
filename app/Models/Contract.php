@@ -51,6 +51,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property DeadlineType|null $next_deadline_type
  * @property CarbonImmutable|null $archived_at
  * @property int|null $created_by
+ * @property bool $demo Added by the suite demo (see App\Demo\SuiteDemo).
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Partner|null $partner
@@ -90,6 +91,7 @@ class Contract extends Model
             'archived_at' => 'immutable_datetime',
             'value_amount' => 'decimal:2',
             'is_confidential' => 'boolean',
+            'demo' => 'boolean',
             'renewal_period_months' => 'integer',
             'notice_period' => 'integer',
         ];

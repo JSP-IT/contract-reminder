@@ -22,12 +22,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $address
  * @property string|null $website
  * @property string|null $notes
+ * @property bool $demo Added by the suite demo (see App\Demo\SuiteDemo).
  */
 #[Fillable(['name', 'business_id', 'contact_person', 'email', 'phone', 'address', 'website', 'notes'])]
 class Partner extends Model
 {
     /** @use HasFactory<PartnerFactory> */
     use HasFactory;
+
+    protected function casts(): array
+    {
+        return ['demo' => 'boolean'];
+    }
 
     /** @return HasMany<Contract, $this> */
     public function contracts(): HasMany

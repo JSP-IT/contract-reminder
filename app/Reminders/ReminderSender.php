@@ -21,6 +21,9 @@ use Throwable;
  * Sends the reminders that are due today. Every delivery is recorded before the email is sent, under a unique key
  * (contract, deadline type, deadline date, reminder day, recipient), so a reminder is delivered at most once even if
  * the command runs several times a day or two runs overlap. Failed deliveries are retried on later runs.
+ *
+ * Demo data of the suite demo (see App\Demo\SuiteDemo) never sends email: demo contracts get no reminders, and demo
+ * users and `.invalid` addresses never receive one.
  */
 final class ReminderSender
 {
@@ -50,7 +53,8 @@ final class ReminderSender
                 $contract->isDirty() ? $contract->saveQuietly() : null;
             }
 
-            if (! $settings->email_reminders_enabled) {
+            // Demo contracts of the suite demo never send reminders.
+            if (! $settings->email_reminders_enabled || $contract->demo) {
                 continue;
             }
 
@@ -78,22 +82,30 @@ final class ReminderSender
 
     /**
      * The contract owner (if active and subscribed) and the contract's additional addresses. Contracts without either
-     * go to the active administrators, so that no deadline goes unnoticed.
+     * go to the active administrators, so that no deadline goes unnoticed. Demo contracts have no recipients, and demo
+     * users and `.invalid` addresses (which can never be delivered to) are never recipients.
      *
      * @param  list<User>  $admins
      * @return list<Recipient>
      */
     public function recipients(Contract $contract, array $admins): array
     {
+        if ($contract->demo) {
+            return [];
+        }
         $recipients = [];
         $owner = $contract->owner;
-        if ($owner !== null && $owner->is_active && $owner->email_reminders) {
+        if ($owner !== null && $owner->is_active && $owner->email_reminders && ! $owner->demo) {
             $recipients[$owner->email] = new Recipient($owner->email, $owner->preferredLocale(), $owner);
         }
         foreach ($contract->notifyEmailList() as $email) {
-            $recipients[$email] ??= new Recipient($email, config('app.locale'));
+            // An .invalid address can never be delivered to.
+            if (! str_ends_with($email, '.invalid')) {
+                $recipients[$email] ??= new Recipient($email, config('app.locale'));
+            }
         }
-        if ($recipients === [] && ($owner === null || ! $owner->is_active)) {
+        // A real contract owned by a demo user is real work: its reminders go to the administrators too.
+        if ($recipients === [] && ($owner === null || ! $owner->is_active || $owner->demo)) {
             foreach ($admins as $admin) {
                 $recipients[$admin->email] = new Recipient($admin->email, $admin->preferredLocale(), $admin);
             }
@@ -113,6 +125,8 @@ final class ReminderSender
             ->where('role', UserRole::Admin->value)
             ->where('is_active', true)
             ->where('email_reminders', true)
+            ->where('demo', false)
+            ->whereRaw('lower(email) not like ?', ['%.invalid'])
             ->orderBy('id')
             ->get()
             ->all();

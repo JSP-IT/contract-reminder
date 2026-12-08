@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Demo\SuiteDemo;
 use App\Enums\DeadlineType;
+use App\Enums\RenewalType;
 use App\Mail\DeadlineReminder;
 use App\Models\Contract;
 use App\Models\ReminderDelivery;
@@ -250,6 +252,34 @@ class ReminderCommandTest extends TestCase
         $this->artisan('reminders:send');
         Mail::assertSentCount(1);
         $this->assertSame(ReminderDelivery::SENT, $delivery->fresh()->status);
+    }
+
+    public function test_the_suite_demo_data_never_sends_email(): void
+    {
+        Mail::fake();
+        $admin = User::factory()->admin()->create(['email' => 'admin@example.com', 'locale' => 'en']);
+        app(SuiteDemo::class)->add($admin, 'Europe/Helsinki', 'en');
+        $maija = User::query()->where('demo', true)->where('name', 'Maija Virtanen')->sole();
+        // Demo contracts with a reminder due today, owned by the administrator and by a demo user, one of them with an
+        // additional real address.
+        $demo = Contract::query()->where('demo', true)->where('owner_id', $admin->id)->firstOrFail();
+        $demoOfMaija = Contract::query()->where('demo', true)->where('owner_id', $maija->id)->firstOrFail();
+        foreach ([$demo, $demoOfMaija] as $contract) {
+            $contract->forceFill(['renewal_type' => RenewalType::Fixed, 'end_date' => today()->addDays(7), 'review_date' => null, 'notify_emails' => 'finance@example.com'])->save();
+        }
+        // A real contract that a demo user owns, with a demo address among its additional addresses.
+        $real = $this->fixedEndingIn(7, ['owner_id' => $maija->id, 'notify_emails' => 'juha.nieminen@demo.invalid']);
+
+        $this->artisan('reminders:send')->assertSuccessful();
+        $this->artisan('reminders:send')->assertSuccessful();
+
+        // Only the real contract's reminder, to the administrator instead of the demo user.
+        Mail::assertSentCount(1);
+        Mail::assertSent(DeadlineReminder::class, fn (DeadlineReminder $mail) => $mail->hasTo('admin@example.com') && $mail->contract->is($real));
+        $this->assertSame([$real->id], ReminderDelivery::query()->where('demo', false)->pluck('contract_id')->all());
+        // The contract page says so; the suite endpoints still show the demo data (see SuiteDemoTest).
+        $this->actingAs($admin)->get(route('contracts.show', $demo))->assertOk()->assertSee('no recipients');
+        $this->get(route('contracts.show', $real))->assertOk()->assertSee($admin->name)->assertDontSee('juha.nieminen@demo.invalid');
     }
 
     public function test_the_reminder_email_escapes_contract_text(): void

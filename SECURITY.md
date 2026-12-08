@@ -35,9 +35,12 @@ through a single request.
   pending sign-in in a short-lived, encrypted, `HttpOnly`, `SameSite=Lax` cookie; each state works once. ID tokens
   are checked for their signature (keys from the provider's `jwks_uri`), issuer, audience, expiry and nonce. People
   are linked to users by the provider's subject, or by an email address only when the provider has verified it.
-  Users created by single sign-on have no password. `GET /api/suite/summary` and `GET /api/suite/feed` accept only
-  signed access tokens of the provider whose audience includes the application's client, and count or list only
-  what the person may see.
+  Users created by single sign-on have no password. The suite endpoints (`/api/suite/summary`, `/feed`, `/agenda`
+  and `/demo`) accept only signed access tokens of the provider whose audience includes the application's client,
+  and count or list only what the person may see. Only the `admin` role can add or remove demo data. Demo rows are
+  marked in the database and removed by that mark only; the demo users have `.invalid` email addresses and no
+  password, and are never signed in or linked by single sign-on. Demo contracts send no reminders, and demo users
+  and `.invalid` addresses never receive email.
 - **Sessions:** stored in the database, encrypted, `HttpOnly`, `SameSite=Strict` cookies (`Secure` with
   `SESSION_SECURE_COOKIE=true`), expiring after `SESSION_LIFETIME` minutes of inactivity. The session is
   regenerated at sign-in. Deactivating a user ends their sessions at their next request; changing a password
