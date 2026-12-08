@@ -23,7 +23,7 @@
                         <a href="{{ route('contracts.show', $item->contract) }}" class="font-medium">{{ $item->contract->title }}</a>
                         <x-category-badge :category="$item->contract->category" class="ml-1" />
                         @if ($item->contract->is_confidential)
-                            <span class="badge bg-slate-800 text-white ring-slate-800">{{ __('contracts.confidential') }}</span>
+                            <span class="badge bg-slate-800 text-slate-50 ring-slate-800">{{ __('contracts.confidential') }}</span>
                         @endif
                     </td>
                     <td class="hidden md:table-cell">{{ $item->contract->partner?->name ?? '–' }}</td>

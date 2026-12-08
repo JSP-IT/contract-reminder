@@ -29,8 +29,8 @@
                     <tr>
                         @foreach ($week as $day)
                             @php($items = $byDate->get($day->toDateString(), collect()))
-                            <td class="cal-day {{ $day->isSameMonth($month) ? 'bg-white' : 'bg-slate-50 text-slate-400' }}">
-                                <div class="mb-1 text-xs font-semibold {{ $day->equalTo($today) ? 'inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-700 text-white' : '' }}">
+                            <td class="cal-day {{ $day->isSameMonth($month) ? 'bg-surface' : 'bg-slate-50 text-slate-400' }}">
+                                <div class="mb-1 text-xs font-semibold {{ $day->equalTo($today) ? 'inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-700 text-on-brand' : '' }}">
                                     <time datetime="{{ $day->toDateString() }}">{{ $day->day }}</time>
                                     @if ($day->equalTo($today))<span class="sr-only">{{ __('calendar.today') }}</span>@endif
                                 </div>
