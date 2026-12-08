@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool $email_reminders_enabled
  * @property CarbonImmutable|null $last_reminder_run_at
  * @property bool $demo The suite demo filled the empty organisation name (see App\Demo\SuiteDemo).
+ * @property string|null $suite_import_id The `exportId` of the last suite import (see App\Transfer\SuiteImport).
+ * @property CarbonImmutable|null $suite_imported_at
  */
 #[Fillable(['organization_name', 'default_reminder_days', 'email_reminders_enabled'])]
 class Setting extends Model
@@ -24,7 +26,7 @@ class Setting extends Model
 
     protected function casts(): array
     {
-        return ['email_reminders_enabled' => 'boolean', 'last_reminder_run_at' => 'immutable_datetime', 'demo' => 'boolean'];
+        return ['email_reminders_enabled' => 'boolean', 'last_reminder_run_at' => 'immutable_datetime', 'suite_imported_at' => 'immutable_datetime', 'demo' => 'boolean'];
     }
 
     public static function current(): self

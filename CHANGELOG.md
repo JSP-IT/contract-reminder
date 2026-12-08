@@ -6,6 +6,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
+### Added
+
+- `GET /api/suite/export`: all of the organisation's data (settings, categories, partners, contracts, document
+  references, the reminder history and the people) as one document, for moving to another JSP-IT Business Suite
+  installation. Demo data, passwords, sessions and single sign-on subjects are left out.
+- `GET` and `POST /api/suite/import`: whether the application is empty, and importing an export into an empty
+  application in one transaction, with the original ids. Demo data is removed first; people are matched by email
+  address or created without a password; links to other suite apps can be rewritten. Nothing is sent, and reminders
+  that were sent before the move are not sent again.
+
 ## [0.4.2] - 2026-12-08
 
 ### Changed
@@ -99,7 +111,8 @@ First release.
 - Docker image and Compose setup with a scheduler service; SQLite by default, PostgreSQL supported.
 - Sample data (`SEED_DEMO_DATA=true` or `php artisan db:seed`).
 
-[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/JSP-IT/contract-reminder/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/JSP-IT/contract-reminder/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.3.0...v0.4.0

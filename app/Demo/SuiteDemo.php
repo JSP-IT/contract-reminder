@@ -28,7 +28,7 @@ final class SuiteDemo
     private const MODELS = [Contract::class, ContractDocument::class, ReminderDelivery::class, Partner::class, Category::class, User::class, Setting::class];
 
     /** The organisation name the demo gives to empty settings, in both languages. */
-    private const ORGANIZATION = ['fi' => 'Esimerkki Oy', 'en' => 'Example Ltd'];
+    public const ORGANIZATION = ['fi' => 'Esimerkki Oy', 'en' => 'Example Ltd'];
 
     /** The number of demo rows stored. */
     public function count(): int
