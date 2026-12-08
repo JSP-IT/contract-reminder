@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 
 /**
  * GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<IANA zone>: the agenda items of the feed for every day of a
- * range (integration contract 1), for the calendars of the JSP Business Suite. The same items, ids and permissions
+ * range (integration contract 1), for the calendars of the JSP-IT Business Suite. The same items, ids and permissions
  * as in the feed: the notice, renewal decision, end and review deadlines of the contracts the person can see.
  */
 class SuiteAgendaController extends SuiteController

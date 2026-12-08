@@ -4,6 +4,8 @@
 [![Release](https://img.shields.io/github/v/release/JSP-IT/contract-reminder)](https://github.com/JSP-IT/contract-reminder/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: nine JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Contract Reminder also works on its own, as described below.
+
 A self-hosted **contract deadline and renewal tracker** for small and medium-sized businesses. Record your
 contracts with their partners, terms, renewal rules and notice periods, and Contract Reminder works out the
 **notice deadlines, renewal dates and expiry dates**, shows them on a **dashboard, deadline list and calendar**,
@@ -14,7 +16,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.4.0.** Adds demo data that a [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) administrator can add and remove again, and the deadlines of a range of days for the suite's calendars. See the [changelog](CHANGELOG.md).
+> **Status: v0.4.1.** Adds demo data that a [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) administrator can add and remove again, and the deadlines of a range of days for the suite's calendars. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -29,7 +31,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 - [Email reminders](#email-reminders)
 - [Configuration](#configuration)
 - [Roles and permissions](#roles-and-permissions)
-- [Single sign-on and JSP Business Suite](#single-sign-on-and-jsp-business-suite)
+- [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite)
 - [Architecture](#architecture)
 - [Security](#security)
 - [Backup and restore](#backup-and-restore)
@@ -66,7 +68,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 - **Users and roles**: viewer, editor and administrator. Categories, users and settings are managed in the browser.
 - **Single sign-on** (optional) with Keycloak, Microsoft Entra ID or any other OpenID Connect provider, and a summary,
   the day's deadlines, an agenda and removable demo data for the
-  [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite).
+  [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Finnish and English** user interface and emails; each user chooses their language.
 - **Self-hosted**: one Docker image (web application and scheduler), SQLite by default, PostgreSQL supported.
 
@@ -116,7 +118,7 @@ Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the applic
 terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.4.0`, or `0.4` for the latest 0.4 release).
+`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.4.1`, or `0.4` for the latest 0.4 release).
 
 ### Sample data
 
@@ -137,7 +139,7 @@ the dashboard always shows overdue, current and upcoming deadlines. The data is 
 | `viewer@example.com` | Viewer | `demo-password` |
 
 Demo data is added only to an empty database (no contracts). Do not use it in production; to start over, run
-`docker compose down -v`, which **deletes all data**. In [JSP Business Suite](#single-sign-on-and-jsp-business-suite),
+`docker compose down -v`, which **deletes all data**. In [JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite),
 an administrator can instead add marked demo data next to real data and remove it again from the suite.
 
 ### From a release
@@ -145,12 +147,12 @@ an administrator can instead add marked demo data next to real data and remove i
 Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
 server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
 
-1. Download `contract-reminder-v0.4.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+1. Download `contract-reminder-v0.4.1.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
    and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
 2. Extract it and prepare the application:
 
    ```bash
-   cd contract-reminder-v0.4.0
+   cd contract-reminder-v0.4.1
    cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
    php artisan key:generate
    touch database/database.sqlite
@@ -285,12 +287,12 @@ All settings are environment variables (or `.env` lines). The most important one
 | `SEED_DEMO_DATA` | `false` | Docker: add the sample data to an empty database at start-up. |
 | `RUN_MIGRATIONS` | `true` | Docker: run database migrations at start-up. |
 | `HTTP_PORT` | `8080` | Compose: host port of the application. |
-| `OIDC_ISSUER` | *(none)* | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; the redirect addresses are built from `APP_URL`. See [Single sign-on](#single-sign-on-and-jsp-business-suite). |
+| `OIDC_ISSUER` | *(none)* | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; the redirect addresses are built from `APP_URL`. See [Single sign-on](#single-sign-on-and-jsp-it-business-suite). |
 | `OIDC_CLIENT_ID` | `contract-reminder` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | *(none)* | The client secret (or `OIDC_CLIENT_SECRET_FILE` with the path of a file that holds it). |
-| `OIDC_PROVIDER_NAME` | *(none)* | Name on the sign-in button, for example `JSP Business Suite`. |
+| `OIDC_PROVIDER_NAME` | *(none)* | Name on the sign-in button, for example `JSP-IT Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, first-run setup and user and password management when single sign-on is on. |
-| `SUITE_URL` | *(none)* | Address of the JSP Business Suite dashboard, linked from the header. |
+| `SUITE_URL` | *(none)* | Address of the JSP-IT Business Suite dashboard, linked from the header. |
 
 Organisation name, default reminder days and the reminder switch are changed in **Settings**.
 
@@ -309,10 +311,10 @@ out of lists, deadlines, the calendar, the dashboard and CSV exports for everyon
 The last active administrator cannot be demoted or deactivated in the user administration (roles that come from
 single sign-on are applied as they are).
 
-## Single sign-on and JSP Business Suite
+## Single sign-on and JSP-IT Business Suite
 
 Contract Reminder can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any
-other standard provider. In [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
+other standard provider. In [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
 you: one sign-in for all the suite's apps, the suite dashboard shows Contract Reminder's numbers and, in its
 "Today" feed, the day's deadlines, and an administrator can fill the app with demo data and remove it again.
 
@@ -383,8 +385,8 @@ app/
   Deadlines/        deadline rules (no database)
   Reminders/        reminder delivery
   Http/Controllers/ pages and actions        Policies/ permissions
-  Oidc/             single sign-on (OpenID Connect) and the JSP Business Suite summary
-  Demo/             demo data of the JSP Business Suite
+  Oidc/             single sign-on (OpenID Connect) and the JSP-IT Business Suite summary
+  Demo/             demo data of the JSP-IT Business Suite
   Models/ Enums/ Support/ (formatting, CSV, search)
 lang/fi, lang/en    translations
 resources/views     Blade templates          resources/css, resources/js

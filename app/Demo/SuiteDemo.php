@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The demo data of the JSP Business Suite (POST and DELETE /api/suite/demo): the contracts of a small Finnish company,
+ * The demo data of the JSP-IT Business Suite (POST and DELETE /api/suite/demo): the contracts of a small Finnish company,
  * with dates relative to today, so that the dashboard, the suite summary and the "Today" feed all have something to
  * show. Every row it adds is marked with the `demo` column, so that it can be removed again without touching real
  * data; demo rows are never recognised by their content.

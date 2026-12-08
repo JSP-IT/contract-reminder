@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * GET /api/suite/feed: the person's day for the "Today" feed of the JSP Business Suite dashboard (integration
+ * GET /api/suite/feed: the person's day for the "Today" feed of the JSP-IT Business Suite dashboard (integration
  * contract 1). Agenda: the deadlines on the day of the contracts the person can see, as in the calendar, the
  * person's own contracts first. Activity: the contracts the person can see that were added during the day.
  */
