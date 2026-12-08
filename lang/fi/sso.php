@@ -32,6 +32,6 @@ return [
         'review' => 'Tarkistuspäivä: :title',
         'owner' => 'Vastuuhenkilö: :name',
         'added' => 'Sopimus lisätty: :title',
-        'added_by' => 'Lisääjä: :name',
+        'added_by' => 'Lisäsi :name',
     ],
 ];

@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-08
+
+### Changed
+
+- Clearer Finnish in the JSP-IT Business Suite dashboard's feed: an added contract says "Lisäsi Maija Virtanen" instead of "Lisääjä: Maija Virtanen".
+
 ## [0.4.1] - 2026-12-08
 
 ### Changed
@@ -93,7 +99,8 @@ First release.
 - Docker image and Compose setup with a scheduler service; SQLite by default, PostgreSQL supported.
 - Sample data (`SEED_DEMO_DATA=true` or `php artisan db:seed`).
 
-[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/JSP-IT/contract-reminder/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/JSP-IT/contract-reminder/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.2.1...v0.3.0
