@@ -14,7 +14,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.4.0.** Adds demo data that a [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) administrator can add and remove again, and the deadlines of a range of days for the suite's calendars. See the [changelog](CHANGELOG.md).
+> **Status: v0.4.1.** Adds demo data that a [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) administrator can add and remove again, and the deadlines of a range of days for the suite's calendars. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -116,7 +116,7 @@ Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the applic
 terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.4.0`, or `0.4` for the latest 0.4 release).
+`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.4.1`, or `0.4` for the latest 0.4 release).
 
 ### Sample data
 
@@ -145,12 +145,12 @@ an administrator can instead add marked demo data next to real data and remove i
 Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
 server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
 
-1. Download `contract-reminder-v0.4.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+1. Download `contract-reminder-v0.4.1.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
    and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
 2. Extract it and prepare the application:
 
    ```bash
-   cd contract-reminder-v0.4.0
+   cd contract-reminder-v0.4.1
    cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
    php artisan key:generate
    touch database/database.sqlite
