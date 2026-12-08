@@ -4,6 +4,8 @@
 [![Release](https://img.shields.io/github/v/release/JSP-IT/contract-reminder)](https://github.com/JSP-IT/contract-reminder/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: nine JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Contract Reminder also works on its own, as described below.
+
 A self-hosted **contract deadline and renewal tracker** for small and medium-sized businesses. Record your
 contracts with their partners, terms, renewal rules and notice periods, and Contract Reminder works out the
 **notice deadlines, renewal dates and expiry dates**, shows them on a **dashboard, deadline list and calendar**,
