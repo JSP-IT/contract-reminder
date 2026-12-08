@@ -8,7 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * /api/suite/demo: the demo data of the JSP Business Suite (integration contract 1). GET tells whether demo data is
+ * /api/suite/demo: the demo data of the JSP-IT Business Suite (integration contract 1). GET tells whether demo data is
  * there (any role); POST adds a fresh set and DELETE removes it again (administrators only). The demo rows are marked
  * in the database, so DELETE removes them and nothing else.
  */

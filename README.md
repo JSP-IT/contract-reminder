@@ -14,7 +14,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.4.0.** Adds demo data that a [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) administrator can add and remove again, and the deadlines of a range of days for the suite's calendars. See the [changelog](CHANGELOG.md).
+> **Status: v0.4.0.** Adds demo data that a [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) administrator can add and remove again, and the deadlines of a range of days for the suite's calendars. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -29,7 +29,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 - [Email reminders](#email-reminders)
 - [Configuration](#configuration)
 - [Roles and permissions](#roles-and-permissions)
-- [Single sign-on and JSP Business Suite](#single-sign-on-and-jsp-business-suite)
+- [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite)
 - [Architecture](#architecture)
 - [Security](#security)
 - [Backup and restore](#backup-and-restore)
@@ -66,7 +66,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 - **Users and roles**: viewer, editor and administrator. Categories, users and settings are managed in the browser.
 - **Single sign-on** (optional) with Keycloak, Microsoft Entra ID or any other OpenID Connect provider, and a summary,
   the day's deadlines, an agenda and removable demo data for the
-  [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite).
+  [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Finnish and English** user interface and emails; each user chooses their language.
 - **Self-hosted**: one Docker image (web application and scheduler), SQLite by default, PostgreSQL supported.
 
@@ -137,7 +137,7 @@ the dashboard always shows overdue, current and upcoming deadlines. The data is 
 | `viewer@example.com` | Viewer | `demo-password` |
 
 Demo data is added only to an empty database (no contracts). Do not use it in production; to start over, run
-`docker compose down -v`, which **deletes all data**. In [JSP Business Suite](#single-sign-on-and-jsp-business-suite),
+`docker compose down -v`, which **deletes all data**. In [JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite),
 an administrator can instead add marked demo data next to real data and remove it again from the suite.
 
 ### From a release
@@ -285,12 +285,12 @@ All settings are environment variables (or `.env` lines). The most important one
 | `SEED_DEMO_DATA` | `false` | Docker: add the sample data to an empty database at start-up. |
 | `RUN_MIGRATIONS` | `true` | Docker: run database migrations at start-up. |
 | `HTTP_PORT` | `8080` | Compose: host port of the application. |
-| `OIDC_ISSUER` | *(none)* | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; the redirect addresses are built from `APP_URL`. See [Single sign-on](#single-sign-on-and-jsp-business-suite). |
+| `OIDC_ISSUER` | *(none)* | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; the redirect addresses are built from `APP_URL`. See [Single sign-on](#single-sign-on-and-jsp-it-business-suite). |
 | `OIDC_CLIENT_ID` | `contract-reminder` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | *(none)* | The client secret (or `OIDC_CLIENT_SECRET_FILE` with the path of a file that holds it). |
-| `OIDC_PROVIDER_NAME` | *(none)* | Name on the sign-in button, for example `JSP Business Suite`. |
+| `OIDC_PROVIDER_NAME` | *(none)* | Name on the sign-in button, for example `JSP-IT Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, first-run setup and user and password management when single sign-on is on. |
-| `SUITE_URL` | *(none)* | Address of the JSP Business Suite dashboard, linked from the header. |
+| `SUITE_URL` | *(none)* | Address of the JSP-IT Business Suite dashboard, linked from the header. |
 
 Organisation name, default reminder days and the reminder switch are changed in **Settings**.
 
@@ -309,10 +309,10 @@ out of lists, deadlines, the calendar, the dashboard and CSV exports for everyon
 The last active administrator cannot be demoted or deactivated in the user administration (roles that come from
 single sign-on are applied as they are).
 
-## Single sign-on and JSP Business Suite
+## Single sign-on and JSP-IT Business Suite
 
 Contract Reminder can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any
-other standard provider. In [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
+other standard provider. In [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
 you: one sign-in for all the suite's apps, the suite dashboard shows Contract Reminder's numbers and, in its
 "Today" feed, the day's deadlines, and an administrator can fill the app with demo data and remove it again.
 
@@ -383,8 +383,8 @@ app/
   Deadlines/        deadline rules (no database)
   Reminders/        reminder delivery
   Http/Controllers/ pages and actions        Policies/ permissions
-  Oidc/             single sign-on (OpenID Connect) and the JSP Business Suite summary
-  Demo/             demo data of the JSP Business Suite
+  Oidc/             single sign-on (OpenID Connect) and the JSP-IT Business Suite summary
+  Demo/             demo data of the JSP-IT Business Suite
   Models/ Enums/ Support/ (formatting, CSV, search)
 lang/fi, lang/en    translations
 resources/views     Blade templates          resources/css, resources/js
