@@ -16,7 +16,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.4.2.** Adds demo data that a [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) administrator can add and remove again, and the deadlines of a range of days for the suite's calendars. See the [changelog](CHANGELOG.md).
+> **Status: v0.5.0.** A [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) can export all of the app's data and import it into another installation, for example when it moves to its own server. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -67,7 +67,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
   a shared drive). Files are not uploaded to the application.
 - **Users and roles**: viewer, editor and administrator. Categories, users and settings are managed in the browser.
 - **Single sign-on** (optional) with Keycloak, Microsoft Entra ID or any other OpenID Connect provider, and a summary,
-  the day's deadlines, an agenda and removable demo data for the
+  the day's deadlines, an agenda, removable demo data and moving all data to another installation for the
   [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Finnish and English** user interface and emails; each user chooses their language.
 - **Self-hosted**: one Docker image (web application and scheduler), SQLite by default, PostgreSQL supported.
@@ -118,7 +118,7 @@ Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the applic
 terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.4.2`, or `0.4` for the latest 0.4 release).
+`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.5.0`, or `0.5` for the latest 0.5 release).
 
 ### Sample data
 
@@ -147,12 +147,12 @@ an administrator can instead add marked demo data next to real data and remove i
 Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
 server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
 
-1. Download `contract-reminder-v0.4.2.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+1. Download `contract-reminder-v0.5.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
    and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
 2. Extract it and prepare the application:
 
    ```bash
-   cd contract-reminder-v0.4.2
+   cd contract-reminder-v0.5.0
    cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
    php artisan key:generate
    touch database/database.sqlite
@@ -318,6 +318,13 @@ other standard provider. In [JSP-IT Business Suite](https://github.com/JSP-IT/js
 you: one sign-in for all the suite's apps, the suite dashboard shows Contract Reminder's numbers and, in its
 "Today" feed, the day's deadlines, and an administrator can fill the app with demo data and remove it again.
 
+**Moving to another suite installation.** The suite exports the data of all its apps, Contract Reminder's included,
+into one package and imports it into the apps of another, empty installation, for example when an organisation moves
+from a hosted suite to its own server. Everything moves: the contracts with their partners, categories, document
+references and reminder history, the settings and the people (who sign in with single sign-on as before). Reminders
+that were sent already are not sent again. See the
+[suite's README](https://github.com/JSP-IT/jsp-business-suite#readme).
+
 Register Contract Reminder at the provider as a confidential client with:
 
 - redirect URI `APP_URL/auth/oidc/callback`, post-logout redirect URI `APP_URL/`;
@@ -366,6 +373,24 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   sign-on. Demo data never sends email: the daily reminder run skips demo contracts (their page shows no
   recipients) and never writes to demo users or `.invalid` addresses; a real contract owned by a demo user sends its
   reminders to the administrators. The suite summary, feed and agenda show the demo data like any other.
+- **Suite export and import.** `GET /api/suite/export` (the `admin` role) gives all of the organisation's data as one
+  JSON document (format `contract-reminder-suite-export`, version 1): `users` (every user except the demo users,
+  with a `ref`, the email address, the name, whether they are active and their `prefs`: `locale` and
+  `emailReminders`) and `data` with `settings` (`organizationName`, `defaultReminderDays`, `emailRemindersEnabled`,
+  `lastReminderRunAt`) and the lists `categories`, `partners`, `contracts`, `contractDocuments` and
+  `reminderDeliveries`. Records keep their ids and refer to each other by id (`partnerId`, `categoryId`,
+  `contractId`) and to people by ref (`owner`, `createdBy`, `user`); the field names are the columns in camelCase,
+  times are UTC (RFC 3339), dates `YYYY-MM-DD` and amounts decimal strings. The deadlines calculated from a
+  contract's terms are left out and calculated again on import. Demo data, passwords, sessions and single sign-on
+  subjects are never exported; a reference to demo data is left out. `GET /api/suite/import` tells whether the app
+  is empty (no contracts, partners or categories of its own; users, settings and demo data do not count), and
+  `POST /api/suite/import` (`{"exportId": …, "document": …, "urlRewrites": [{"from": …, "to": …}]}`) takes a
+  document into an empty app in one transaction: the demo data is removed first, people are matched by email
+  address or created without a password with the `viewer` role, the settings are replaced, links to other suite
+  apps in document references are rewritten, and the ids are kept. It answers 409 when the app has data of its
+  own and 400 for another format or an invalid document, and changes nothing then. Nothing is sent, and the
+  imported reminder history keeps sent reminders from being sent again. The import accepts up to 64 MB; without the
+  Docker image, allow that for `/api/suite/import` in PHP (`post_max_size`) and the web server.
 
 ## Architecture
 
@@ -387,6 +412,7 @@ app/
   Http/Controllers/ pages and actions        Policies/ permissions
   Oidc/             single sign-on (OpenID Connect) and the JSP-IT Business Suite summary
   Demo/             demo data of the JSP-IT Business Suite
+  Transfer/         export to and import from another JSP-IT Business Suite installation
   Models/ Enums/ Support/ (formatting, CSV, search)
 lang/fi, lang/en    translations
 resources/views     Blade templates          resources/css, resources/js
@@ -398,7 +424,7 @@ tests/Unit          deadline rules           tests/Feature  pages, permissions, 
 - Single sign-on uses the authorization code flow with PKCE, `state` and `nonce`; ID tokens are checked for their
   signature, issuer, audience, expiry and nonce. The suite endpoints accept only signed access tokens for the
   application's client; only administrators can add or remove the suite's demo data, which is marked in the
-  database and removed by that mark only.
+  database and removed by that mark only, and export or import the application's data.
 - Sign-in with email and password (bcrypt, at least 10 characters). Five failed attempts lock the account for 15
   minutes, sign-in is rate limited, and the error message does not reveal whether an account exists.
 - Encrypted, `HttpOnly`, `SameSite=Strict` session cookies (`Secure` with `SESSION_SECURE_COOKIE=true`); sessions

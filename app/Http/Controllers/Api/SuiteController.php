@@ -72,6 +72,17 @@ abstract class SuiteController extends Controller
         return $user;
     }
 
+    /** The person of the token if they are an administrator, otherwise the error response (403 for other roles). */
+    protected function administrator(Request $request): User|JsonResponse
+    {
+        $user = $this->person($request);
+        if ($user instanceof JsonResponse || $user->isAdmin()) {
+            return $user;
+        }
+
+        return $this->error(403, 'no access');
+    }
+
     /** The language for the labels: the best match of Accept-Language, or the application's default language. */
     protected function locale(Request $request): string
     {

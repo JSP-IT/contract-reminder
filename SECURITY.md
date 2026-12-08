@@ -12,8 +12,8 @@ We aim to acknowledge reports within 5 business days and will agree on a fix and
 
 | Version | Supported |
 | --- | --- |
-| 0.4.x | Yes |
-| < 0.4 | No |
+| 0.5.x | Yes |
+| < 0.5 | No |
 
 ## Scope
 
@@ -35,12 +35,17 @@ through a single request.
   pending sign-in in a short-lived, encrypted, `HttpOnly`, `SameSite=Lax` cookie; each state works once. ID tokens
   are checked for their signature (keys from the provider's `jwks_uri`), issuer, audience, expiry and nonce. People
   are linked to users by the provider's subject, or by an email address only when the provider has verified it.
-  Users created by single sign-on have no password. The suite endpoints (`/api/suite/summary`, `/feed`, `/agenda`
-  and `/demo`) accept only signed access tokens of the provider whose audience includes the application's client,
-  and count or list only what the person may see. Only the `admin` role can add or remove demo data. Demo rows are
-  marked in the database and removed by that mark only; the demo users have `.invalid` email addresses and no
-  password, and are never signed in or linked by single sign-on. Demo contracts send no reminders, and demo users
-  and `.invalid` addresses never receive email.
+  Users created by single sign-on have no password. The suite endpoints (`/api/suite/summary`, `/feed`, `/agenda`,
+  `/demo`, `/export` and `/import`) accept only signed access tokens of the provider whose audience includes the
+  application's client, and count or list only what the person may see. Only the `admin` role can add or remove
+  demo data. Demo rows are marked in the database and removed by that mark only; the demo users have `.invalid`
+  email addresses and no password, and are never signed in or linked by single sign-on. Demo contracts send no
+  reminders, and demo users and `.invalid` addresses never receive email.
+- **Moving to another suite installation:** only the `admin` role can export all data or import it. The export
+  contains no passwords, sessions, single sign-on subjects or demo data. The import works only while the
+  application has no contracts, partners or categories of its own, checks the whole document before writing
+  anything, writes everything in one transaction, and creates the people who are not there yet without a password
+  and with the `viewer` role: they get their role from their first single sign-on. It sends no email.
 - **Sessions:** stored in the database, encrypted, `HttpOnly`, `SameSite=Strict` cookies (`Secure` with
   `SESSION_SECURE_COOKIE=true`), expiring after `SESSION_LIFETIME` minutes of inactivity. The session is
   regenerated at sign-in. Deactivating a user ends their sessions at their next request; changing a password
