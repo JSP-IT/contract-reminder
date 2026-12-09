@@ -19,7 +19,7 @@
         <x-status-badge :contract="$contract" />
         <x-category-badge :category="$contract->category" />
         @if ($contract->is_confidential)
-            <span class="badge bg-slate-800 text-white ring-slate-800">{{ __('contracts.confidential') }}</span>
+            <span class="badge bg-slate-800 text-slate-50 ring-slate-800">{{ __('contracts.confidential') }}</span>
         @endif
         <span>{{ $contract->renewal_type->label() }}</span>
         @if ($contract->reference)<span>· {{ $contract->reference }}</span>@endif
