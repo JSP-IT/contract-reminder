@@ -16,7 +16,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.6.0.** Contract drafts from other JSP-IT Business Suite apps, for example from an accepted quotation. See the [changelog](CHANGELOG.md).
+> **Status: v0.7.0.** New partners from another JSP-IT Business Suite app's customers, and the partners for other suite apps. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -60,15 +60,17 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
   per contract (or off). Reminders go to the contract owner and any additional addresses; each reminder is sent
   **at most once**, and missed days are caught up. Optional: without SMTP settings, reminders are written to the
   log.
-- **Partners** with business ID, contact person, email, phone, website and address, and their contracts.
+- **Partners** with business ID, contact person, email, phone, website and address, and their contracts. In the
+  suite, a new partner can be filled in from a customer of Quotation Calculator, with a link back to it.
 - **Search and filters** (title, reference, partner, notes; Finnish letters are matched case-insensitively), sorting
   and **CSV export** of the filtered list for Excel or LibreOffice (semicolons and decimal commas in Finnish).
 - **Document references**: links or paths to where the signed contract is stored (a document management system or
   a shared drive). Files are not uploaded to the application.
 - **Users and roles**: viewer, editor and administrator. Categories, users and settings are managed in the browser.
 - **Single sign-on** (optional) with Keycloak, Microsoft Entra ID or any other OpenID Connect provider, and a summary,
-  the day's deadlines, an agenda, removable demo data, contract drafts from accepted quotations and moving all data
-  to another installation for the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
+  the day's deadlines, an agenda, removable demo data, contract drafts from accepted quotations, partners shared
+  with Quotation Calculator's customers and moving all data to another installation for the
+  [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Finnish and English** user interface and emails; each user chooses their language.
 - **Dark theme**: follows the device's light or dark setting. Printed pages and emails stay light.
 - **Self-hosted**: one Docker image (web application and scheduler), SQLite by default, PostgreSQL supported.
@@ -119,7 +121,7 @@ Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the applic
 terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.6.0`, or `0.6` for the latest 0.6 release).
+`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.7.0`, or `0.7` for the latest 0.7 release).
 
 ### Sample data
 
@@ -148,12 +150,12 @@ an administrator can instead add marked demo data next to real data and remove i
 Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
 server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
 
-1. Download `contract-reminder-v0.6.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+1. Download `contract-reminder-v0.7.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
    and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
 2. Extract it and prepare the application:
 
    ```bash
-   cd contract-reminder-v0.6.0
+   cd contract-reminder-v0.7.0
    cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
    php artisan key:generate
    touch database/database.sqlite
@@ -186,7 +188,8 @@ php artisan schedule:work          # in another terminal: sends the reminders
    **Send a test email to me** checks the mail settings.
 2. **Categories** and **Users** (administrator): add categories (for example leases, IT, insurance) and the people
    who use the application.
-3. **Partners**: add suppliers and customers, or add them from the contract form.
+3. **Partners**: add suppliers and customers, or add them from the contract form. In the suite, **Find in another
+   app** on the new partner form fills in the details of a customer of Quotation Calculator.
 4. **Contracts → New contract**: enter the terms as written in the contract. Choose the renewal type, the start
    and end dates, the renewal period and the notice period. The calculated deadlines appear on the contract page.
 5. **Act on deadlines** from the contract page:
@@ -296,6 +299,7 @@ All settings are environment variables (or `.env` lines). The most important one
 | `OIDC_PROVIDER_NAME` | *(none)* | Name on the sign-in button, for example `JSP-IT Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, first-run setup and user and password management when single sign-on is on. |
 | `SUITE_URL` | *(none)* | Address of the JSP-IT Business Suite dashboard, linked from the header. |
+| `SUITE_DIRECTORY_URL` | *(none)* | Internal address of the suite app whose customers the new partner form searches, normally Quotation Calculator (for example `http://quotation-calculator:8080`). Needs single sign-on. See [Partners from other apps](#partners-from-other-apps). |
 
 Organisation name, default reminder days and the reminder switch are changed in **Settings**.
 
@@ -390,7 +394,8 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   `POST /api/suite/import` (`{"exportId": …, "document": …, "urlRewrites": [{"from": …, "to": …}]}`) takes a
   document into an empty app in one transaction: the demo data is removed first, people are matched by email
   address or created without a password with the `viewer` role, the settings are replaced, links to other suite
-  apps in document references and in the source links of drafts are rewritten, and the ids are kept. It answers 409 when the app has data of its
+  apps in document references and in the source links of drafts and partners (`sourceApp`, `sourceTitle`,
+  `sourceUrl`) are rewritten, and the ids are kept. It answers 409 when the app has data of its
   own and 400 for another format or an invalid document, and changes nothing then. Nothing is sent, and the
   imported reminder history keeps sent reminders from being sent again. The import accepts up to 64 MB; without the
   Docker image, allow that for `/api/suite/import` in PHP (`post_max_size`) and the web server.
@@ -411,6 +416,30 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   and `issues` (`path`, `message`) for 400 `validation`. A draft has no deadlines and sends no reminders, is not
   counted as an active contract, and shows where it came from with a link. Someone checks its terms (renewal,
   notice period, reminders) and selects **Activate**; the dashboard tells how many drafts are waiting.
+- **Suite directory.** `GET /api/suite/directory?q=<search>&limit=<1-50>` (any role, with the same tokens) lists the
+  partners for another suite app to fill in its own form, for example a new customer in Quotation Calculator:
+  `{"contract": 1, "app": "contract-reminder", "name": "Contract Reminder", "items": [{"id": "partner:3", "name": …, "businessId": …, "contactPerson": …, "email": …, "phone": …, "address": …, "url": …}]}`,
+  sorted by name. `q` (at most 100 characters) matches the name, business ID, contact person or email address
+  case-insensitively; `limit` defaults to 20. Missing details are empty strings, `url` is the partner's page and
+  `name` is the application's name in the language of `Accept-Language`. Notes and websites are not shared. An
+  invalid `q` or `limit` gives 400 `{"error": "validation", "message": …}`.
+
+### Partners from other apps
+
+With `SUITE_DIRECTORY_URL` set to the internal address of Quotation Calculator (or another suite app with a
+directory), the new partner form has **Find in another app**. A search asks that app's `GET /api/suite/directory`
+from the server with the signed-in person's own access token, so they see only what their role there allows. **Use
+these details** fills in the form (an email address or phone number that the form would not accept is left out),
+and the saved partner shows **Copied from** with a link to the customer there. The details are copied once; later
+changes in either app stay in that app.
+
+- The search needs single sign-on: the person's access and refresh tokens are kept in the server-side session
+  (stored encrypted in the database), refreshed when needed and never sent to the browser. After a password sign-in,
+  or when the other app does not accept the token, the form asks to sign in again.
+- The other app is asked at most 5 seconds and redirects are not followed. When it is down, does not know the
+  person or has no directory, the form says so and works as before; nothing typed is lost. Its answers are checked
+  (contract, types, lengths, http or https links) and entries that do not fit are left out.
+- Without `SUITE_DIRECTORY_URL` the search is not shown and Contract Reminder works on its own as before.
 
 ## Architecture
 
@@ -431,6 +460,7 @@ app/
   Reminders/        reminder delivery
   Http/Controllers/ pages and actions        Policies/ permissions
   Oidc/             single sign-on (OpenID Connect) and the JSP-IT Business Suite summary
+  Directory/        search in another suite app's directory for the partner form
   Demo/             demo data of the JSP-IT Business Suite
   Transfer/         export to and import from another JSP-IT Business Suite installation
   Models/ Enums/ Support/ (formatting, CSV, search)
@@ -445,6 +475,9 @@ tests/Unit          deadline rules           tests/Feature  pages, permissions, 
   signature, issuer, audience, expiry and nonce. The suite endpoints accept only signed access tokens for the
   application's client; only administrators can add or remove the suite's demo data, which is marked in the
   database and removed by that mark only, and export or import the application's data.
+- Calls to another suite app (the partner search) go from the server with the person's own access token, which
+  stays in the encrypted server-side session; they time out after 5 seconds, do not follow redirects, and their
+  answers are checked before anything is shown.
 - Sign-in with email and password (bcrypt, at least 10 characters). Five failed attempts lock the account for 15
   minutes, sign-in is rate limited, and the error message does not reveal whether an account exists.
 - Encrypted, `HttpOnly`, `SameSite=Strict` session cookies (`Secure` with `SESSION_SECURE_COOKIE=true`); sessions

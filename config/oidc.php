@@ -35,6 +35,10 @@ return [
     // Address of the JSP-IT Business Suite dashboard, linked from the header. Empty hides the link.
     'suite_url' => rtrim(trim((string) env('SUITE_URL', '')), '/'),
 
+    // Internal address of the suite app whose directory the new-partner form searches, normally Quotation Calculator,
+    // e.g. http://quotes:8080. Works with single sign-on only; empty hides the search.
+    'directory_url' => rtrim(trim((string) env('SUITE_DIRECTORY_URL', '')), '/'),
+
     // Seconds that the provider's discovery document and signing keys are cached.
     'cache_seconds' => 300,
 ];

@@ -33,6 +33,15 @@ final class FakeOidcProvider
     /** @var list<string> */
     public array $requestedUrls = [];
 
+    /** The token endpoint refuses refresh tokens. */
+    public bool $refuseRefresh = false;
+
+    /** How many refreshes the token endpoint gave. */
+    public int $refreshes = 0;
+
+    /** @var (\Closure(Request): mixed)|null Answers requests to other addresses, such as another app of the suite. */
+    public ?\Closure $others = null;
+
     private function __construct(public readonly string $clientId) {}
 
     /** Turns single sign-on on with this provider. */
@@ -68,7 +77,7 @@ final class FakeOidcProvider
                     ['use' => 'enc', 'alg' => 'RSA-OAEP', 'kid' => 'encryption-key'] + self::otherKey()['jwk'],
                 ]]),
                 self::ISSUER.'/protocol/openid-connect/token' => $provider->tokenResponse($request),
-                default => null,
+                default => $provider->others === null ? null : ($provider->others)($request),
             };
         });
 
@@ -120,13 +129,21 @@ final class FakeOidcProvider
     private function tokenResponse(Request $request): mixed
     {
         $this->tokenRequests[] = $request;
+        if ($request['grant_type'] === 'refresh_token') {
+            if ($this->refuseRefresh || ! is_string($request['refresh_token']) || $request['refresh_token'] === '') {
+                return Http::response(['error' => 'invalid_grant'], 400);
+            }
+            $this->refreshes++;
+
+            return Http::response(['access_token' => 'access-'.($this->refreshes + 1), 'refresh_token' => 'refresh-'.($this->refreshes + 1), 'token_type' => 'Bearer', 'expires_in' => 300]);
+        }
         $token = $this->nextIdToken;
         $this->nextIdToken = null;
         if ($token === null || $request['grant_type'] !== 'authorization_code') {
             return Http::response(['error' => 'invalid_grant'], 400);
         }
 
-        return Http::response(['access_token' => 'access', 'token_type' => 'Bearer', 'expires_in' => 300, 'id_token' => $token]);
+        return Http::response(['access_token' => 'access', 'refresh_token' => 'refresh-1', 'token_type' => 'Bearer', 'expires_in' => 300, 'id_token' => $token]);
     }
 
     /** @return array{pem: string, jwk: array<string, string>} */

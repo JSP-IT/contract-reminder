@@ -56,8 +56,13 @@ final class SuiteData
                 'address' => '?text:500',
                 'website' => '?url:255',
                 'notes' => '?text:5000',
+                // Details copied from another suite app's directory (GET /api/suite/directory), such as a customer of
+                // Quotation Calculator: the app, the name and the address of the record there.
+                'source_app' => '?string:40',
+                'source_title' => '?text:200',
+                'source_url' => '?url:500',
                 ...$timestamps,
-            ]),
+            ], links: ['source_url']),
             new Table('contracts', 'contracts', [
                 'title' => 'string:200',
                 'reference' => '?text:100',
@@ -177,6 +182,7 @@ final class SuiteData
         return match ($key) {
             'settings' => ReminderPlanner::parse($row['default_reminder_days']) === null ? 'defaultReminderDays is not a list of days' : null,
             'contracts' => self::contractProblem($row),
+            'partners' => $row['source_app'] !== null && preg_match('/^[a-z0-9-]{1,40}$/', $row['source_app']) !== 1 ? 'sourceApp is not an app id' : null,
             default => null,
         };
     }

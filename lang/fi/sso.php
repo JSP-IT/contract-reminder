@@ -59,4 +59,9 @@ return [
             'key' => 'Saa olla 1–80 kirjainta, numeroa tai merkkejä _ . : -',
         ],
     ],
+    'directory' => [
+        'forbidden' => 'Sinulla ei ole pääsyä Sopimusmuistuttajaan. Kysy ylläpitäjältä.',
+        'q' => 'q saa olla enintään :max merkkiä.',
+        'limit' => 'limit pitää olla kokonaisluku 1–:max.',
+    ],
 ];
