@@ -53,18 +53,31 @@ final class DeadlineBoard
         return Contract::query()
             ->visibleTo($user)
             ->current()
-            ->where('status', '!=', ContractStatus::Ended->value)
+            ->whereIn('status', ContractStatus::runningValues())
             ->with(['partner', 'category', 'owner'])
             ->orderBy('title')
             ->get();
     }
 
     /**
+     * The contracts in force that the user may see: active or with notice given, not drafts.
+     *
      * @param  Builder<Contract>  $query
      * @return Builder<Contract>
      */
     public static function visibleOpenContracts(Builder $query, User $user): Builder
     {
-        return $query->visibleTo($user)->current()->where('status', '!=', ContractStatus::Ended->value);
+        return $query->visibleTo($user)->current()->whereIn('status', ContractStatus::runningValues());
+    }
+
+    /**
+     * The drafts that the user may see, waiting to be checked and activated.
+     *
+     * @param  Builder<Contract>  $query
+     * @return Builder<Contract>
+     */
+    public static function visibleDrafts(Builder $query, User $user): Builder
+    {
+        return $query->visibleTo($user)->current()->where('status', ContractStatus::Draft->value);
     }
 }

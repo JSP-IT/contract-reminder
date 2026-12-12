@@ -34,6 +34,7 @@ return [
     'cancel' => 'Cancel',
     'edit' => 'Edit',
     'delete' => 'Delete',
+    'opens_new_tab' => '(opens in a new tab)',
     'fix_errors' => 'Please correct the following:',
     'pagination' => [
         'label' => 'Pagination',

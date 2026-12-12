@@ -39,6 +39,8 @@ class DashboardController extends Controller
                 'upcoming' => $open->filter(fn ($i) => $urgency($i) === Urgency::Upcoming)->count(),
                 'active' => DeadlineBoard::visibleOpenContracts(Contract::query(), $user)->count(),
             ],
+            // Drafts made from other apps wait for someone to check and activate them.
+            'drafts' => DeadlineBoard::visibleDrafts(Contract::query(), $user)->count(),
             'settings' => $settings,
             'schedulerStale' => $settings->last_reminder_run_at === null || $settings->last_reminder_run_at->lessThan(now()->subHours(36)),
         ]);

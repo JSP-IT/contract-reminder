@@ -16,6 +16,8 @@ return [
     'export' => 'Vie CSV',
     'archived' => 'Arkistoitu',
     'confidential' => 'Luottamuksellinen',
+    'source' => 'Sovelluksesta :app',
+    'source_title' => 'Sovelluksesta :app: :title',
     'disclaimer' => 'Päivämäärät on laskettu tähän kirjatuista ehdoista. Ne eivät ole oikeudellista neuvontaa: tarkista tarkat irtisanomisehdot itse sopimuksesta.',
 
     'fields' => [
@@ -51,7 +53,7 @@ return [
         'search' => 'Haku',
         'search_placeholder' => 'Nimi, viite, kumppani tai muistiinpanot',
         'all' => 'Kaikki',
-        'open' => 'Voimassa ja irtisanotut',
+        'open' => 'Luonnokset, voimassa ja irtisanotut',
         'due' => 'Seuraava määräaika',
         'any_time' => 'Milloin tahansa',
         'within' => ':days päivän sisällä',
@@ -124,12 +126,14 @@ return [
         ],
         'no_deadlines' => 'Ei tulevia määräaikoja.',
         'no_deadlines_ended' => 'Sopimus on päättynyt, joten sillä ei ole määräaikoja.',
+        'no_deadlines_draft' => 'Luonnoksella ei ole määräaikoja. Ne lasketaan, kun sopimus otetaan voimaan.',
         'current_term' => 'Nykyinen kausi',
         'ends_on' => 'Päättyy',
         'actions' => 'Toiminnot',
         'details' => 'Tiedot',
         'none' => 'Ei ole',
         'created' => 'Lisätty',
+        'source' => 'Lähde',
         'no_documents' => 'Ei asiakirjaviittauksia.',
         'reminder_days' => 'Muistutukset :days päivää ennen kutakin määräaikaa.',
         'default' => 'oletus',
@@ -145,6 +149,12 @@ return [
             'sent' => 'Lähetetty',
             'failed' => 'Epäonnistui',
         ],
+    ],
+
+    'draft' => [
+        'title' => 'Tämä sopimus on luonnos',
+        'help' => 'Tarkista ehdot, kuten uusiutuminen, irtisanomisaika ja muistutukset, ja ota sopimus sitten voimaan. Luonnoksella ei ole määräaikoja, eikä siitä lähetetä muistutuksia.',
+        'check' => 'Tarkista ehdot',
     ],
 
     'actions' => [
@@ -168,6 +178,8 @@ return [
         'ended' => 'Sopimus merkitty päättyneeksi.',
         'reopen' => 'Palauta voimaan',
         'reopened' => 'Sopimus palautettu voimaan.',
+        'activate' => 'Ota voimaan',
+        'activated' => 'Sopimus otettu voimaan. Sen määräajat ja muistutukset ovat nyt käytössä.',
         'archive' => 'Arkistoi',
         'archived' => 'Sopimus arkistoitu.',
         'restore' => 'Palauta arkistosta',

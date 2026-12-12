@@ -31,7 +31,7 @@ class ContractActionController extends Controller
     public function renew(Request $request, Contract $contract): RedirectResponse
     {
         Gate::authorize('update', $contract);
-        abort_unless(in_array($contract->renewal_type, [RenewalType::Fixed, RenewalType::Manual], true) && $contract->status !== ContractStatus::Ended, 409);
+        abort_unless(in_array($contract->renewal_type, [RenewalType::Fixed, RenewalType::Manual], true) && $contract->status->isRunning(), 409);
 
         $data = $request->validate([
             'end_date' => ['required', 'date_format:Y-m-d', 'after:'.$contract->end_date?->toDateString(), 'before_or_equal:2199-12-31'],
@@ -44,6 +44,7 @@ class ContractActionController extends Controller
     public function end(Contract $contract): RedirectResponse
     {
         Gate::authorize('update', $contract);
+        abort_if($contract->isDraft(), 409);
         $contract->update(['status' => ContractStatus::Ended]);
 
         return back()->with('status', __('contracts.actions.ended'));
@@ -53,9 +54,24 @@ class ContractActionController extends Controller
     public function reopen(Contract $contract): RedirectResponse
     {
         Gate::authorize('update', $contract);
+        abort_if($contract->isDraft(), 409);
         $contract->update(['status' => ContractStatus::Active, 'notice_given_on' => null]);
 
         return back()->with('status', __('contracts.actions.reopened'));
+    }
+
+    /**
+     * Puts a draft in force once its terms have been checked: from now on it has deadlines and sends reminders. A draft
+     * made from another app starts with its dates and value only, so the person checks the renewal and notice terms
+     * on the contract form first.
+     */
+    public function activate(Contract $contract): RedirectResponse
+    {
+        Gate::authorize('update', $contract);
+        abort_unless($contract->isDraft(), 409);
+        $contract->update(['status' => ContractStatus::Active]);
+
+        return back()->with('status', __('contracts.actions.activated'));
     }
 
     public function archive(Contract $contract): RedirectResponse

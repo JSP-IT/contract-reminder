@@ -26,6 +26,22 @@
         @if ($contract->partner)<span>· <a href="{{ route('partners.show', $contract->partner) }}">{{ $contract->partner->name }}</a></span>@endif
     </div>
 
+    @if ($contract->isDraft() && ! $contract->isArchived())
+        <div class="alert-warning alert mb-6" data-draft-notice>
+            <h2 class="text-base font-semibold">{{ __('contracts.draft.title') }}</h2>
+            <p class="mt-1">{{ __('contracts.draft.help') }}</p>
+            @if ($canEdit)
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <a href="{{ route('contracts.edit', $contract) }}" class="btn btn-secondary">{{ __('contracts.draft.check') }}</a>
+                    <form method="POST" action="{{ route('contracts.activate', $contract) }}">
+                        @csrf
+                        <button type="submit" class="btn btn-primary">{{ __('contracts.actions.activate') }}</button>
+                    </form>
+                </div>
+            @endif
+        </div>
+    @endif
+
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="space-y-6 lg:col-span-2">
             <section class="card" aria-labelledby="deadlines-heading">
@@ -35,7 +51,11 @@
                 </div>
                 @if ($schedule->deadlines === [])
                     <p class="px-5 py-6 text-sm text-slate-600">
-                        {{ $contract->status === ContractStatus::Ended || $contract->isArchived() ? __('contracts.show.no_deadlines_ended') : __('contracts.show.no_deadlines') }}
+                        {{ match (true) {
+                            $contract->status === ContractStatus::Ended || $contract->isArchived() => __('contracts.show.no_deadlines_ended'),
+                            $contract->isDraft() => __('contracts.show.no_deadlines_draft'),
+                            default => __('contracts.show.no_deadlines'),
+                        } }}
                     </p>
                 @else
                     <ul class="divide-y divide-slate-100">
@@ -83,7 +103,7 @@
                                 <button type="submit" class="btn btn-secondary">{{ $contract->renewal_type === RenewalType::Manual ? __('contracts.actions.record_not_renewing') : __('contracts.actions.record_notice') }}</button>
                             </form>
                         @endif
-                        @if (in_array($contract->renewal_type, [RenewalType::Fixed, RenewalType::Manual], true) && $contract->status !== ContractStatus::Ended)
+                        @if (in_array($contract->renewal_type, [RenewalType::Fixed, RenewalType::Manual], true) && $contract->status->isRunning())
                             <form method="POST" action="{{ route('contracts.renew', $contract) }}" class="space-y-2">
                                 @csrf
                                 <x-field name="end_date" id="renew-end-date" type="date" :label="__('contracts.actions.new_end_date')"
@@ -93,13 +113,13 @@
                         @endif
                     </div>
                     <div class="mt-6 flex flex-wrap gap-2 border-t border-slate-200 pt-4">
-                        @if ($contract->status !== ContractStatus::Ended)
+                        @if ($contract->status->isRunning())
                             <form method="POST" action="{{ route('contracts.end', $contract) }}" data-confirm="{{ __('contracts.actions.end_confirm') }}">
                                 @csrf
                                 <button type="submit" class="btn btn-secondary">{{ __('contracts.actions.end') }}</button>
                             </form>
                         @endif
-                        @if ($contract->status !== ContractStatus::Active)
+                        @if (in_array($contract->status, [ContractStatus::NoticeGiven, ContractStatus::Ended], true))
                             <form method="POST" action="{{ route('contracts.reopen', $contract) }}">
                                 @csrf
                                 <button type="submit" class="btn btn-secondary">{{ __('contracts.actions.reopen') }}</button>
@@ -134,6 +154,16 @@
                     <dd class="whitespace-pre-line">{{ $contract->notes ?: '–' }}</dd>
                     <dt>{{ __('contracts.show.created') }}</dt>
                     <dd>{{ Format::date($contract->created_at) }}@if ($contract->creator) · {{ $contract->creator->name }}@endif</dd>
+                    @if ($contract->source_app)
+                        <dt>{{ __('contracts.show.source') }}</dt>
+                        <dd data-contract-source>
+                            @if ($contract->source_url)
+                                <a href="{{ $contract->source_url }}" target="_blank" rel="noopener noreferrer">{{ $contract->sourceText() }} <span class="sr-only">{{ __('app.opens_new_tab') }}</span><span aria-hidden="true">↗</span></a>
+                            @else
+                                {{ $contract->sourceText() }}
+                            @endif
+                        </dd>
+                    @endif
                 </dl>
             </section>
         </div>

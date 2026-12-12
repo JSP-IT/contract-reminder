@@ -8,6 +8,7 @@ return [
         'indefinite' => 'Indefinite',
     ],
     'status' => [
+        'draft' => 'Draft',
         'active' => 'Active',
         'notice_given' => 'Notice given',
         'ended' => 'Ended',

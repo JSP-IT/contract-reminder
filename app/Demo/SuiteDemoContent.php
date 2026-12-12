@@ -23,7 +23,8 @@ use Carbon\CarbonImmutable;
  *  - today: a notice deadline and a review date of the caller's contracts, and a contract that ends;
  *  - within 7 and 30 days: notice deadlines, renewal decisions and contract ends;
  *  - later: the rest, and history: an ended and an archived contract and reminders sent earlier;
- *  - two contracts added earlier today, one of them by the caller.
+ *  - two contracts added earlier today, one of them by the caller;
+ *  - a draft that the caller made from an accepted quotation in Quotation Calculator today, waiting to be activated.
  */
 final class SuiteDemoContent
 {
@@ -241,6 +242,20 @@ final class SuiteDemoContent
             'value_amount' => '39.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::Monthly,
         ], [[$this->t('Tilausvahvistus', 'Order confirmation'), 'https://docs.example.com/contracts/cloud-backup-order.pdf']], created: $now->subMinutes(20)->max($today));
 
+        // A draft made from an accepted quotation in Quotation Calculator earlier today, waiting to be checked: the
+        // customer of the quotation is the partner. The quotation is in the example data of Quotation Calculator, whose
+        // address this app does not know, so the source has no link.
+        $housing = $this->partner($this->t('Asunto Oy Koivurinne', 'Koivurinne Housing Company'), 'Anna Laine', 'anna.laine@example.com', $this->t('Koivurinteentie 4, 02100 Espoo', 'Koivurinteentie 4, 02100 Espoo, Finland'));
+        $this->contract($me, [
+            'title' => $this->t('Kerhohuoneen remontti', 'Club room renovation'), 'partner_id' => $housing->id,
+            'status' => ContractStatus::Draft, 'renewal_type' => RenewalType::Fixed,
+            'start_date' => $today->addDays(14), 'end_date' => $today->addDays(42),
+            'value_amount' => '7460.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::OneTime,
+        ], created: $now->subMinutes(10)->max($today), source: [
+            'source_app' => 'quotation-calculator',
+            'source_title' => $this->t('Kerhohuoneen remontti', 'Club room renovation'),
+        ]);
+
         // Reminders sent earlier: 30 days before the notice deadline of the lease, 7 days before that of the printers.
         foreach ([[$lease, 30], [$printer, 7]] as [$contract, $offset]) {
             $notice = $contract->schedule($today)->noticeDeadline;
@@ -306,8 +321,9 @@ final class SuiteDemoContent
      * @param  array<string, mixed>  $attributes
      * @param  list<array{0: string, 1: string}>  $documents
      * @param  CarbonImmutable  $created  When the contract was added; never later than now.
+     * @param  array<string, string>  $source  Where a draft came from: source_app and source_title.
      */
-    private function contract(User $owner, array $attributes, array $documents = [], ?CarbonImmutable $created = null): Contract
+    private function contract(User $owner, array $attributes, array $documents = [], ?CarbonImmutable $created = null, array $source = []): Contract
     {
         $created ??= $this->today;
         // Contracts of earlier days were added during office hours.
@@ -321,6 +337,7 @@ final class SuiteDemoContent
             'demo' => true,
             'created_at' => $this->stored($created),
             'updated_at' => $this->stored($created),
+            ...$source,
         ])->save();
         foreach ($documents as [$label, $location]) {
             $document = $contract->documents()->make(['label' => $label, 'location' => $location]);

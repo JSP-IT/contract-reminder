@@ -34,6 +34,7 @@ return [
     'cancel' => 'Peruuta',
     'edit' => 'Muokkaa',
     'delete' => 'Poista',
+    'opens_new_tab' => '(avautuu uuteen välilehteen)',
     'fix_errors' => 'Korjaa seuraavat kohdat:',
     'pagination' => [
         'label' => 'Sivutus',
