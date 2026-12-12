@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Search;
+use App\Support\SuiteApps;
 use Database\Factories\PartnerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,6 +24,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $website
  * @property string|null $notes
  * @property bool $demo Added by the suite demo (see App\Demo\SuiteDemo).
+ * @property string|null $source_app The suite app the details were copied from, such as quotation-calculator.
+ * @property string|null $source_title The name of the record there.
+ * @property string|null $source_url The address of the record there.
  */
 #[Fillable(['name', 'business_id', 'contact_person', 'email', 'phone', 'address', 'website', 'notes'])]
 class Partner extends Model
@@ -39,6 +43,17 @@ class Partner extends Model
     public function contracts(): HasMany
     {
         return $this->hasMany(Contract::class);
+    }
+
+    /** Where the details were copied from, such as "Quotation Calculator: Northwind Oy", or null. */
+    public function sourceText(): ?string
+    {
+        if ($this->source_app === null) {
+            return null;
+        }
+        $app = SuiteApps::name($this->source_app);
+
+        return $this->source_title === null || $this->source_title === '' ? $app : $app.': '.$this->source_title;
     }
 
     /** @param Builder<Partner> $query */

@@ -59,4 +59,9 @@ return [
             'key' => 'Must be 1 to 80 letters, digits or the characters _ . : -',
         ],
     ],
+    'directory' => [
+        'forbidden' => 'You have no access to Contract Reminder. Ask your administrator.',
+        'q' => 'q must be at most :max characters.',
+        'limit' => 'limit must be a whole number from 1 to :max.',
+    ],
 ];

@@ -21,6 +21,16 @@
                 <dt>{{ __('partners.fields.website') }}</dt><dd>@if ($partner->website)<a href="{{ $partner->website }}" rel="noopener noreferrer" target="_blank">{{ $partner->website }}</a>@else – @endif</dd>
                 <dt>{{ __('partners.fields.address') }}</dt><dd class="whitespace-pre-line">{{ $partner->address ?? '–' }}</dd>
                 <dt>{{ __('partners.fields.notes') }}</dt><dd class="whitespace-pre-line">{{ $partner->notes ?? '–' }}</dd>
+                @if ($partner->source_app)
+                    <dt>{{ __('partners.source') }}</dt>
+                    <dd data-partner-source>
+                        @if ($partner->source_url)
+                            <a href="{{ $partner->source_url }}" target="_blank" rel="noopener noreferrer">{{ $partner->sourceText() }} <span class="sr-only">{{ __('app.opens_new_tab') }}</span><span aria-hidden="true">↗</span></a>
+                        @else
+                            {{ $partner->sourceText() }}
+                        @endif
+                    </dd>
+                @endif
             </dl>
             @can('delete', $partner)
                 <form method="POST" action="{{ route('partners.destroy', $partner) }}" class="mt-6" data-confirm="{{ __('partners.delete_confirm') }}">

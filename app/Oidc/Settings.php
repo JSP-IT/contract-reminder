@@ -46,6 +46,21 @@ final class Settings
         return (string) config('oidc.suite_url');
     }
 
+    /**
+     * Internal base URL of the suite app whose directory the partner form searches (normally Quotation Calculator),
+     * without a trailing slash, or an empty string.
+     */
+    public static function directoryUrl(): string
+    {
+        return (string) config('oidc.directory_url');
+    }
+
+    /** The partner form finds details in another app: SUITE_DIRECTORY_URL is set and single sign-on is on. */
+    public static function directoryEnabled(): bool
+    {
+        return self::enabled() && self::directoryUrl() !== '';
+    }
+
     /** The application's public base URL (APP_URL) without a trailing slash. */
     public static function baseUrl(): string
     {
@@ -104,6 +119,12 @@ final class Settings
         }
         if (self::suiteUrl() !== '' && ! self::isHttpUrl(self::suiteUrl())) {
             $problems[] = 'SUITE_URL must start with https:// or http://.';
+        }
+        $directory = self::directoryUrl();
+        if (str_contains($directory, ',')) {
+            $problems[] = 'SUITE_DIRECTORY_URL takes the address of one app.';
+        } elseif ($directory !== '' && ! self::isHttpUrl($directory)) {
+            $problems[] = 'SUITE_DIRECTORY_URL must start with https:// or http://.';
         }
 
         return $problems;

@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\OidcController;
 use App\Models\User;
 use App\Oidc\InvalidToken;
 use App\Oidc\OidcClient;
+use App\Oidc\SessionTokens;
 use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -132,6 +133,10 @@ class SingleSignOnTest extends TestCase
         $this->assertNotNull($user->last_login_at);
         $this->assertAuthenticatedAs($user);
         $this->assertIsString(session(OidcController::SESSION_ID_TOKEN));
+        // The person's own tokens for calls to other suite apps stay in the server-side session.
+        $tokens = session(SessionTokens::SESSION_KEY);
+        $this->assertSame([$user->id, 'access', 'refresh-1'], [$tokens['user'], $tokens['access'], $tokens['refresh']]);
+        $this->assertEqualsWithDelta(now()->getTimestamp() + 300, $tokens['expires'], 5);
 
         // The code was exchanged with the PKCE verifier and the client's credentials.
         $request = $this->provider->tokenRequests[0];

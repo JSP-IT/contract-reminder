@@ -97,6 +97,8 @@ class SuiteTransferTest extends TestCase
             'name' => 'Kiinteistö Oy Esimerkki', 'business_id' => '1234567-8', 'contact_person' => 'Pekka Puhakka', 'email' => 'pekka@example.com',
             'phone' => '+358 40 123 4567', 'address' => "Katu 1\n00100 Helsinki", 'website' => 'https://kiinteisto.example.com', 'notes' => '  Avaimet: aula  ',
         ]);
+        // Copied from a customer of another suite app.
+        $landlord->forceFill(['source_app' => 'quotation-calculator', 'source_title' => 'Kiinteistö Oy Esimerkki', 'source_url' => 'https://quotes.old.example/customers?edit=7'])->save();
         $cloud = Partner::factory()->create(['name' => 'Cloud Ltd']);
 
         $lease = Contract::factory()->automatic('2026-12-31', 12, 3, NoticeUnit::Months)->confidential()->create([
@@ -225,6 +227,12 @@ class SuiteTransferTest extends TestCase
             [$draft['status'], $draft['sourceApp'], $draft['sourceTitle'], $draft['sourceUrl'], $draft['idempotencyKey'], $draft['idempotencyUser'], $draft['idempotencyFingerprint']],
         );
         $this->assertNull($first['data']['contracts'][0]['sourceApp']);
+        $partner = $first['data']['partners'][0];
+        $this->assertSame(
+            ['Kiinteistö Oy Esimerkki', 'quotation-calculator', 'Kiinteistö Oy Esimerkki', 'https://quotes.old.example/customers?edit=7'],
+            [$partner['name'], $partner['sourceApp'], $partner['sourceTitle'], $partner['sourceUrl']],
+        );
+        $this->assertNull($first['data']['partners'][1]['sourceApp']);
 
         // Into an empty installation, which has example data.
         $this->emptyInstallation();
@@ -331,6 +339,8 @@ class SuiteTransferTest extends TestCase
             'an invalid enum' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [0 => ['renewalType' => 'sometimes']]]]),
             'an invalid source app' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [3 => ['sourceApp' => 'Quotation Calculator']]]]),
             'a source link that is not a web address' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [3 => ['sourceUrl' => 'javascript:alert(1)']]]]),
+            'an invalid source app of a partner' => fn (array $d) => array_replace_recursive($d, ['data' => ['partners' => [0 => ['sourceApp' => 'Quotation Calculator']]]]),
+            'a partner source link that is not a web address' => fn (array $d) => array_replace_recursive($d, ['data' => ['partners' => [0 => ['sourceUrl' => 'javascript:alert(1)']]]]),
             'an invalid idempotency key' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [3 => ['idempotencyKey' => 'two words']]]]),
             'a duplicate idempotency key' => function (array $d) {
                 $d['data']['contracts'][2]['idempotencyKey'] = $d['data']['contracts'][3]['idempotencyKey'];
@@ -400,7 +410,9 @@ class SuiteTransferTest extends TestCase
             ['https://docs.new.example/d/5', '\\\\fileserver\\sopimukset\\vuokra.pdf', 'https://documents.old.example.org/x'],
             ContractDocument::query()->orderBy('id')->pluck('location')->all(),
         );
-        $this->assertSame('https://kiinteisto.example.com', Partner::query()->where('name', 'Kiinteistö Oy Esimerkki')->sole()->website);
+        $landlord = Partner::query()->where('name', 'Kiinteistö Oy Esimerkki')->sole();
+        $this->assertSame('https://kiinteisto.example.com', $landlord->website, 'Links outside the suite stay.');
+        $this->assertSame('https://quotes.new.example/customers?edit=7', $landlord->source_url);
     }
 
     public function test_imported_reminders_are_not_sent_again(): void
