@@ -43,6 +43,7 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
         Route::post('/renew', 'renew')->name('renew');
         Route::post('/end', 'end')->name('end');
         Route::post('/reopen', 'reopen')->name('reopen');
+        Route::post('/activate', 'activate')->name('activate');
         Route::post('/archive', 'archive')->name('archive');
         Route::post('/restore', 'restore')->name('restore');
     });

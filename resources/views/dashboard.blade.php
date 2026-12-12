@@ -17,6 +17,15 @@
         </div>
     @endif
 
+    @if ($drafts > 0)
+        <div class="alert-warning alert mb-5" data-drafts-notice>
+            <p>
+                {{ trans_choice('dashboard.drafts', $drafts, ['count' => $drafts]) }}
+                <a href="{{ route('contracts.index', ['status' => \App\Enums\ContractStatus::Draft->value]) }}">{{ __('dashboard.drafts_link') }}</a>
+            </p>
+        </div>
+    @endif
+
     <section aria-labelledby="stats-heading" class="mb-8">
         <h2 id="stats-heading" class="sr-only">{{ __('dashboard.summary') }}</h2>
         <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">

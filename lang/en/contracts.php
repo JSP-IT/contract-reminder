@@ -16,6 +16,8 @@ return [
     'export' => 'Export CSV',
     'archived' => 'Archived',
     'confidential' => 'Confidential',
+    'source' => 'From :app',
+    'source_title' => 'From :app: :title',
     'disclaimer' => 'The dates are calculated from the terms entered here. They are not legal advice: check the contract itself for the exact notice terms.',
 
     'fields' => [
@@ -51,7 +53,7 @@ return [
         'search' => 'Search',
         'search_placeholder' => 'Title, reference, partner or notes',
         'all' => 'All',
-        'open' => 'Active and notice given',
+        'open' => 'Drafts, active and notice given',
         'due' => 'Next deadline',
         'any_time' => 'Any time',
         'within' => 'Within :days days',
@@ -124,12 +126,14 @@ return [
         ],
         'no_deadlines' => 'No upcoming deadlines.',
         'no_deadlines_ended' => 'The contract has ended, so it has no deadlines.',
+        'no_deadlines_draft' => 'A draft has no deadlines. They are calculated when the contract is activated.',
         'current_term' => 'Current term',
         'ends_on' => 'Ends on',
         'actions' => 'Actions',
         'details' => 'Details',
         'none' => 'None',
         'created' => 'Created',
+        'source' => 'Source',
         'no_documents' => 'No document references.',
         'reminder_days' => 'Reminders :days days before each deadline.',
         'default' => 'default',
@@ -145,6 +149,12 @@ return [
             'sent' => 'Sent',
             'failed' => 'Failed',
         ],
+    ],
+
+    'draft' => [
+        'title' => 'This contract is a draft',
+        'help' => 'Check the terms, such as the renewal, the notice period and the reminders, and then activate the contract. A draft has no deadlines and sends no reminders.',
+        'check' => 'Check the terms',
     ],
 
     'actions' => [
@@ -168,6 +178,8 @@ return [
         'ended' => 'Contract marked as ended.',
         'reopen' => 'Reopen',
         'reopened' => 'Contract reopened.',
+        'activate' => 'Activate',
+        'activated' => 'Contract activated. Its deadlines and reminders are now in use.',
         'archive' => 'Archive',
         'archived' => 'Contract archived.',
         'restore' => 'Restore from archive',

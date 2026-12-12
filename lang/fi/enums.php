@@ -8,6 +8,7 @@ return [
         'indefinite' => 'Toistaiseksi voimassa',
     ],
     'status' => [
+        'draft' => 'Luonnos',
         'active' => 'Voimassa',
         'notice_given' => 'Irtisanottu',
         'ended' => 'Päättynyt',

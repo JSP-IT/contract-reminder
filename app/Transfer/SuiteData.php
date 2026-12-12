@@ -17,9 +17,10 @@ use App\Models\User;
 
 /**
  * What Contract Reminder's suite export holds (see SuiteExport and SuiteImport): the settings, the categories,
- * partners, contracts, document references and the log of sent reminders, which keeps an imported installation from
- * sending the same reminders again. The deadlines that the application calculates from a contract's terms are not
- * exported; the import calculates them again.
+ * partners, contracts (with the source and idempotency key of drafts made from other suite apps), document references
+ * and the log of sent reminders, which keeps an imported installation from sending the same reminders again. The
+ * deadlines that the application calculates from a contract's terms are not exported; the import calculates them
+ * again.
  */
 final class SuiteData
 {
@@ -82,8 +83,16 @@ final class SuiteData
                 'is_confidential' => 'bool',
                 'archived_at' => '?datetime',
                 'created_by' => '?user',
+                // A draft made from another suite app (POST /api/suite/contract-drafts), and the caller's idempotency
+                // key with the fingerprint of the request, so that a retry after the move still finds the draft.
+                'source_app' => '?string:40',
+                'source_title' => '?text:200',
+                'source_url' => '?url:500',
+                'idempotency_key' => '?string:80',
+                'idempotency_user_id' => '?user',
+                'idempotency_fingerprint' => '?string:64',
                 ...$timestamps,
-            ]),
+            ], links: ['source_url'], unique: [['idempotency_user_id', 'idempotency_key']]),
             // References only: the documents themselves are elsewhere.
             new Table('contractDocuments', 'contract_documents', [
                 'contract_id' => 'ref:contracts',
@@ -191,6 +200,9 @@ final class SuiteData
             ! in_array($row['reminder_days'], [null, ''], true) && in_array(ReminderPlanner::parse($row['reminder_days']), [null, []], true) => 'reminderDays is not a list of days',
             ($row['value_amount'] === null) !== ($row['value_currency'] === null) => 'valueAmount and valueCurrency go together',
             $row['value_currency'] !== null && preg_match('/^[A-Z]{3}$/', $row['value_currency']) !== 1 => 'valueCurrency is not a currency code',
+            $row['source_app'] !== null && preg_match('/^[a-z0-9-]{1,40}$/', $row['source_app']) !== 1 => 'sourceApp is not an app id',
+            $row['idempotency_key'] !== null && preg_match('/^[A-Za-z0-9_.:-]{1,80}$/', $row['idempotency_key']) !== 1 => 'idempotencyKey is not valid',
+            $row['idempotency_fingerprint'] !== null && preg_match('/^[0-9a-f]{64}$/', $row['idempotency_fingerprint']) !== 1 => 'idempotencyFingerprint is not a SHA-256 in hex',
             self::badEmail((string) $row['notify_emails']) => 'notifyEmails has an invalid address',
             default => null,
         };

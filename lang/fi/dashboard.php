@@ -18,6 +18,8 @@ return [
     'renewals_empty' => 'Automaattisia uusiutumisia ei ole tulossa.',
     'notice_by' => 'Irtisanottava viimeistään :date',
     'notice_passed' => 'Irtisanomisen määräaika päättyi :date',
+    'drafts' => ':count sopimusluonnos odottaa tarkistusta ja voimaan ottamista.|:count sopimusluonnosta odottaa tarkistusta ja voimaan ottamista.',
+    'drafts_link' => 'Näytä luonnokset',
     'scheduler_stale_title' => 'Muistutuksia ei ole ajettu viime aikoina',
     'scheduler_last_run' => 'Viimeksi ajettu: :time.',
     'scheduler_never' => 'Muistutustehtävää ei ole koskaan ajettu.',

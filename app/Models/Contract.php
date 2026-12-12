@@ -13,6 +13,7 @@ use App\Enums\NoticeUnit;
 use App\Enums\RenewalType;
 use App\Enums\ValuePeriod;
 use App\Support\Search;
+use App\Support\SuiteApps;
 use Carbon\CarbonImmutable;
 use Database\Factories\ContractFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -52,6 +53,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $archived_at
  * @property int|null $created_by
  * @property bool $demo Added by the suite demo (see App\Demo\SuiteDemo).
+ * @property string|null $source_app The suite app a draft was made from (POST /api/suite/contract-drafts).
+ * @property string|null $source_title The title of the record there, e.g. a quotation's number and title.
+ * @property string|null $source_url The address of the record there.
+ * @property string|null $idempotency_key The caller's Idempotency-Key of the request that made the draft.
+ * @property int|null $idempotency_user_id The person who sent that request.
+ * @property string|null $idempotency_fingerprint SHA-256 of that request.
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Partner|null $partner
@@ -176,6 +183,27 @@ class Contract extends Model
     public function isArchived(): bool
     {
         return $this->archived_at !== null;
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->status === ContractStatus::Draft;
+    }
+
+    /**
+     * Where the contract came from, e.g. "From Quotation Calculator: Q-2026-0042 Office renovation", or null for a
+     * contract added in Contract Reminder. The link is source_url.
+     */
+    public function sourceText(): ?string
+    {
+        if ($this->source_app === null) {
+            return null;
+        }
+        $app = SuiteApps::name($this->source_app);
+
+        return $this->source_title === null || $this->source_title === ''
+            ? __('contracts.source', ['app' => $app])
+            : __('contracts.source_title', ['app' => $app, 'title' => $this->source_title]);
     }
 
     /**

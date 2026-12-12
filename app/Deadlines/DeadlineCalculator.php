@@ -27,7 +27,8 @@ final class DeadlineCalculator
     public function schedule(ContractTerms $terms, CarbonImmutable $today): ContractSchedule
     {
         $today = $today->startOfDay();
-        if ($terms->status === ContractStatus::Ended) {
+        // An ended contract has no more deadlines, and a draft none yet.
+        if (! $terms->status->isRunning()) {
             return ContractSchedule::none();
         }
 
@@ -51,7 +52,7 @@ final class DeadlineCalculator
     {
         $from = $from->startOfDay();
         $to = $to->startOfDay();
-        if ($terms->status === ContractStatus::Ended) {
+        if (! $terms->status->isRunning()) {
             return [];
         }
 

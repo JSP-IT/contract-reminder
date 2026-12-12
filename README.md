@@ -16,7 +16,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.5.1.** A dark theme: the app follows the device's light or dark setting. See the [changelog](CHANGELOG.md).
+> **Status: v0.6.0.** Contract drafts from other JSP-IT Business Suite apps, for example from an accepted quotation. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -67,8 +67,8 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
   a shared drive). Files are not uploaded to the application.
 - **Users and roles**: viewer, editor and administrator. Categories, users and settings are managed in the browser.
 - **Single sign-on** (optional) with Keycloak, Microsoft Entra ID or any other OpenID Connect provider, and a summary,
-  the day's deadlines, an agenda, removable demo data and moving all data to another installation for the
-  [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
+  the day's deadlines, an agenda, removable demo data, contract drafts from accepted quotations and moving all data
+  to another installation for the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Finnish and English** user interface and emails; each user chooses their language.
 - **Dark theme**: follows the device's light or dark setting. Printed pages and emails stay light.
 - **Self-hosted**: one Docker image (web application and scheduler), SQLite by default, PostgreSQL supported.
@@ -119,7 +119,7 @@ Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the applic
 terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.5.1`, or `0.5` for the latest 0.5 release).
+`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.6.0`, or `0.6` for the latest 0.6 release).
 
 ### Sample data
 
@@ -148,12 +148,12 @@ an administrator can instead add marked demo data next to real data and remove i
 Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
 server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
 
-1. Download `contract-reminder-v0.5.1.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+1. Download `contract-reminder-v0.6.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
    and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
 2. Extract it and prepare the application:
 
    ```bash
-   cd contract-reminder-v0.5.1
+   cd contract-reminder-v0.6.0
    cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
    php artisan key:generate
    touch database/database.sqlite
@@ -195,6 +195,8 @@ php artisan schedule:work          # in another terminal: sends the reminders
    - **Renew** a fixed-term contract or one renewed by decision with a new end date.
    - **Mark as ended**, **Reopen** (for example if notice was withdrawn) or **Archive** contracts you no longer
      need to see.
+   - **Activate** a draft made in another suite app (for example from an accepted quotation) after checking its
+     terms. A draft has no deadlines until then.
 6. Follow the **Dashboard**, **Deadlines** and **Calendar**, and use **Export CSV** on the contract list for
    reporting.
 
@@ -388,10 +390,27 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   `POST /api/suite/import` (`{"exportId": …, "document": …, "urlRewrites": [{"from": …, "to": …}]}`) takes a
   document into an empty app in one transaction: the demo data is removed first, people are matched by email
   address or created without a password with the `viewer` role, the settings are replaced, links to other suite
-  apps in document references are rewritten, and the ids are kept. It answers 409 when the app has data of its
+  apps in document references and in the source links of drafts are rewritten, and the ids are kept. It answers 409 when the app has data of its
   own and 400 for another format or an invalid document, and changes nothing then. Nothing is sent, and the
   imported reminder history keeps sent reminders from being sent again. The import accepts up to 64 MB; without the
   Docker image, allow that for `/api/suite/import` in PHP (`post_max_size`) and the web server.
+- **Contract drafts from other apps.** `POST /api/suite/contract-drafts` (the `admin` or `editor` role, with the
+  same tokens) makes a contract draft from a record of another suite app, for example an accepted quotation of
+  Quotation Calculator. The body is JSON: `title` (required), `reference`, `partner` (`name` required, `businessId`,
+  `contactPerson`, `email`, `phone`, `address`), `startDate` (required) and `endDate` (`YYYY-MM-DD`), `value`
+  (`amount` as a decimal string such as `"12500.00"`, `currency` such as `"EUR"` and `period`: `one_time`,
+  `monthly` or `annual`), `notes` and `source` (`app`, `title`, `url`: the record there). An existing partner is
+  used when one has the same business ID, or the same name and no other business ID; otherwise a new partner is
+  added. An existing partner is never changed, and demo partners are never used. The draft is owned by the person
+  who sent the request. It answers 201 with
+  `{"contract": 1, "app": "contract-reminder", "draft": {"id": "contract:12", "title": …, "status": "draft", "url": …, "partner": {"id": "partner:3", "name": …}}}`,
+  where `url` is the contract's page (`PUBLIC_URL`). With an `Idempotency-Key` header (1 to 80 letters, digits and
+  `_ . : -`, per person) the same request answers 200 with the same draft and `Idempotent-Replayed: true`, and
+  another request with the same key answers 422 `idempotency_key_reused`. Errors follow the JSP-IT
+  interoperability standard: `{"error": …, "message": …}` with `message` in the language of `Accept-Language`,
+  and `issues` (`path`, `message`) for 400 `validation`. A draft has no deadlines and sends no reminders, is not
+  counted as an active contract, and shows where it came from with a link. Someone checks its terms (renewal,
+  notice period, reminders) and selects **Activate**; the dashboard tells how many drafts are waiting.
 
 ## Architecture
 

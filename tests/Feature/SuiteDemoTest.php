@@ -98,7 +98,7 @@ class SuiteDemoTest extends TestCase
         $viewer = $this->token('sub-viewer', 'viewer@example.com', 'viewer');
         $this->demo('GET', $viewer)->assertOk()->assertJsonPath('demo.present', true);
         $this->demo('DELETE', $viewer)->assertForbidden();
-        $this->assertSame(20, Contract::query()->count());
+        $this->assertSame(21, Contract::query()->count());
     }
 
     public function test_post_adds_marked_demo_data_and_a_second_post_leaves_one_set(): void
@@ -110,16 +110,20 @@ class SuiteDemoTest extends TestCase
         $this->assertLessThan(2.0, microtime(true) - $started, 'Adding the demo data is fast.');
 
         $rows = $this->demoRows();
-        $this->assertSame(['User' => 3, 'Category' => 6, 'Partner' => 16, 'Contract' => 20, 'ContractDocument' => 5, 'ReminderDelivery' => 2, 'Setting' => 1], $rows);
+        $this->assertSame(['User' => 3, 'Category' => 6, 'Partner' => 17, 'Contract' => 21, 'ContractDocument' => 5, 'ReminderDelivery' => 2, 'Setting' => 1], $rows);
         $response->assertExactJson(['contract' => 1, 'app' => self::CLIENT_ID, 'demo' => ['present' => true, 'items' => array_sum($rows)]]);
         $this->assertSame(0, Contract::query()->where('demo', false)->count(), 'Every row the demo adds is marked.');
         $this->assertSame(0, Partner::query()->where('demo', false)->count());
+
+        // One contract is a draft made from a quotation, waiting to be checked: it has no deadlines.
+        $draft = Contract::query()->where('status', 'draft')->sole();
+        $this->assertSame(['quotation-calculator', null, null], [$draft->source_app, $draft->source_url, $draft->next_deadline_on]);
 
         // The caller is linked like at sign-in, is not a demo user and owns a share of the contracts.
         $caller = $this->caller();
         $this->assertFalse($caller->demo);
         $this->assertSame(['admin@example.com'], User::query()->where('demo', false)->pluck('email')->all());
-        $this->assertSame(9, Contract::query()->where('owner_id', $caller->id)->count());
+        $this->assertSame(10, Contract::query()->where('owner_id', $caller->id)->count());
 
         // The other people are fictitious demo users who cannot sign in.
         $people = User::query()->where('demo', true)->orderBy('name')->get();
@@ -134,7 +138,7 @@ class SuiteDemoTest extends TestCase
         // A second POST replaces the set.
         $this->demo('POST', $this->adminToken())->assertOk()->assertJsonPath('demo.items', array_sum($rows));
         $this->assertSame($rows, $this->demoRows());
-        $this->assertSame(20, Contract::query()->count());
+        $this->assertSame(21, Contract::query()->count());
         $this->assertSame(1, User::query()->whereRaw('lower(email) = ?', ['maija.virtanen@demo.invalid'])->count());
 
         $this->demo('GET', $this->adminToken())->assertOk()->assertJsonPath('demo', ['present' => true, 'items' => array_sum($rows)]);
@@ -236,9 +240,9 @@ class SuiteDemoTest extends TestCase
         $this->assertSame(2, $agenda->filter(fn (array $i) => str_contains($i['detail'] ?? '', 'Owner: Test sub-a'))->count(), 'The caller owns two of the day\'s deadlines.');
 
         $activity = $feed->where('kind', 'activity')->values();
-        $this->assertSame(['Contract added: Coffee machine rental', 'Contract added: Cloud backup service'], $activity->pluck('title')->all());
-        $this->assertSame(['2026-03-10T07:25:00+02:00', '2026-03-10T08:40:00+02:00'], $activity->pluck('time')->all());
-        $this->assertSame(['Added by Maija Virtanen', 'Added by Test sub-a'], $activity->pluck('detail')->all());
+        $this->assertSame(['Contract added: Coffee machine rental', 'Contract added: Cloud backup service', 'Contract added: Club room renovation'], $activity->pluck('title')->all());
+        $this->assertSame(['2026-03-10T07:25:00+02:00', '2026-03-10T08:40:00+02:00', '2026-03-10T08:50:00+02:00'], $activity->pluck('time')->all());
+        $this->assertSame(['Added by Maija Virtanen', 'Added by Test sub-a', 'Added by Test sub-a'], $activity->pluck('detail')->all());
 
         // The demo users and the caller show up on the application's own pages too.
         $this->actingAs($this->caller())->get(route('contracts.index'))->assertOk()->assertSee('Maija Virtanen')->assertSee('Test sub-a');
@@ -296,6 +300,6 @@ class SuiteDemoTest extends TestCase
 
         $feed = collect($this->get('/api/suite/feed?date=2026-03-09&tz=Pacific/Honolulu', ['Authorization' => 'Bearer '.$token, 'Accept-Language' => 'en'])->assertOk()->json('items'));
         $this->assertContains('Notice deadline: Accounting software subscription', $feed->pluck('title')->all());
-        $this->assertSame(['2026-03-09T19:25:00-10:00', '2026-03-09T20:40:00-10:00'], $feed->where('kind', 'activity')->pluck('time')->values()->all());
+        $this->assertSame(['2026-03-09T19:25:00-10:00', '2026-03-09T20:40:00-10:00', '2026-03-09T20:50:00-10:00'], $feed->where('kind', 'activity')->pluck('time')->values()->all());
     }
 }

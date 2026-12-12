@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\SuiteAgendaController;
+use App\Http\Controllers\Api\SuiteContractDraftController;
 use App\Http\Controllers\Api\SuiteDemoController;
 use App\Http\Controllers\Api\SuiteFeedController;
 use App\Http\Controllers\Api\SuiteSummaryController;
@@ -18,3 +19,5 @@ Route::delete('/suite/demo', [SuiteDemoController::class, 'destroy']);
 Route::get('/suite/export', [SuiteTransferController::class, 'export'])->name('suite.export');
 Route::get('/suite/import', [SuiteTransferController::class, 'status'])->name('suite.import');
 Route::post('/suite/import', [SuiteTransferController::class, 'import']);
+// Contract drafts from other suite apps, such as an accepted quotation in Quotation Calculator.
+Route::post('/suite/contract-drafts', [SuiteContractDraftController::class, 'store'])->name('suite.contract-drafts');

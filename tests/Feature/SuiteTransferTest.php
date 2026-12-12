@@ -81,7 +81,7 @@ class SuiteTransferTest extends TestCase
 
     /**
      * Varied own data of every kind, with references between the records, a deactivated user, personal settings, the
-     * settings and a link to another suite app.
+     * settings and a link to another suite app. The fourth contract is a draft made from another suite app, linked to it.
      *
      * @return array{maija: User, contracts: list<Contract>}
      */
@@ -113,6 +113,15 @@ class SuiteTransferTest extends TestCase
             'title' => 'Siivous', 'renewal_type' => RenewalType::Indefinite, 'end_date' => null, 'notice_period' => 30, 'notice_unit' => NoticeUnit::Days,
             'notice_given_on' => '2026-03-01', 'status' => 'notice_given', 'review_date' => '2026-06-01', 'value_amount' => '0.50', 'value_currency' => 'EUR', 'value_period' => 'one_time',
         ]);
+        // A draft made from a quotation of another suite app, with the link back and the key of the request.
+        $draft = Contract::factory()->fixedUntil('2026-06-30')->create([
+            'title' => 'Toimiston remontti', 'status' => 'draft', 'partner_id' => $landlord->id, 'owner_id' => $maija->id, 'created_by' => $maija->id,
+            'start_date' => '2026-04-01', 'value_amount' => '7460.00', 'value_currency' => 'EUR', 'value_period' => 'one_time',
+        ]);
+        $draft->forceFill([
+            'source_app' => 'quotation-calculator', 'source_title' => 'Q-2026-0042 Toimiston remontti', 'source_url' => 'https://quotes.old.example/quotes/42',
+            'idempotency_key' => 'quotation-calculator:quote:42:contract', 'idempotency_user_id' => $maija->id, 'idempotency_fingerprint' => str_repeat('ab', 32),
+        ])->save();
 
         $lease->documents()->create(['label' => 'Sopimus', 'location' => 'https://documents.old.example/documents/5']);
         $lease->documents()->create(['label' => 'Liite', 'location' => '\\\\fileserver\\sopimukset\\vuokra.pdf']);
@@ -129,7 +138,7 @@ class SuiteTransferTest extends TestCase
             'organization_name' => 'Oikea Yritys Oy', 'default_reminder_days' => '60,14', 'email_reminders_enabled' => false, 'last_reminder_run_at' => '2026-03-10 07:00:00',
         ])->save();
 
-        return ['maija' => $maija, 'contracts' => [$lease, $backup, $cleaning]];
+        return ['maija' => $maija, 'contracts' => [$lease, $backup, $cleaning, $draft]];
     }
 
     /**
@@ -198,7 +207,7 @@ class SuiteTransferTest extends TestCase
         $this->assertSame(1, $first['formatVersion']);
         $this->assertSame(trim((string) file_get_contents(base_path('VERSION'))), $first['appVersion']);
         $this->assertSame('2026-03-10T07:00:00Z', $first['exportedAt']);
-        $this->assertSame(['categories' => 2, 'partners' => 2, 'contracts' => 3, 'contractDocuments' => 3, 'reminderDeliveries' => 2], $first['counts']);
+        $this->assertSame(['categories' => 2, 'partners' => 2, 'contracts' => 4, 'contractDocuments' => 3, 'reminderDeliveries' => 2], $first['counts']);
         $this->assertSame(['admin@example.com', 'maija.virtanen@example.com', 'former@example.com'], array_column($first['users'], 'email'));
         $this->assertSame([true, true, false], array_column($first['users'], 'active'));
         $this->assertSame(['locale' => 'en', 'emailReminders' => false], $first['users'][1]['prefs']);
@@ -210,6 +219,12 @@ class SuiteTransferTest extends TestCase
         $this->assertSame(['999999999999.99', 'EUR', 'monthly', true, '2025-01-02T06:30:00Z', '2025-06-30T20:59:59Z'], [$exported['valueAmount'], $exported['valueCurrency'], $exported['valuePeriod'], $exported['isConfidential'], $exported['createdAt'], $exported['updatedAt']]);
         $this->assertArrayNotHasKey('noticeDeadline', $exported, 'Calculated deadlines are not exported.');
         $this->assertSame('', $first['data']['contracts'][1]['reminderDays']);
+        $draft = $first['data']['contracts'][3];
+        $this->assertSame(
+            ['draft', 'quotation-calculator', 'Q-2026-0042 Toimiston remontti', 'https://quotes.old.example/quotes/42', 'quotation-calculator:quote:42:contract', $first['users'][1]['ref'], str_repeat('ab', 32)],
+            [$draft['status'], $draft['sourceApp'], $draft['sourceTitle'], $draft['sourceUrl'], $draft['idempotencyKey'], $draft['idempotencyUser'], $draft['idempotencyFingerprint']],
+        );
+        $this->assertNull($first['data']['contracts'][0]['sourceApp']);
 
         // Into an empty installation, which has example data.
         $this->emptyInstallation();
@@ -314,6 +329,15 @@ class SuiteTransferTest extends TestCase
             'a wrong type' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [0 => ['isConfidential' => 'yes']]]]),
             'a value the app refuses' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [0 => ['endDate' => '2023-01-01']]]]),
             'an invalid enum' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [0 => ['renewalType' => 'sometimes']]]]),
+            'an invalid source app' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [3 => ['sourceApp' => 'Quotation Calculator']]]]),
+            'a source link that is not a web address' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [3 => ['sourceUrl' => 'javascript:alert(1)']]]]),
+            'an invalid idempotency key' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [3 => ['idempotencyKey' => 'two words']]]]),
+            'a duplicate idempotency key' => function (array $d) {
+                $d['data']['contracts'][2]['idempotencyKey'] = $d['data']['contracts'][3]['idempotencyKey'];
+                $d['data']['contracts'][2]['idempotencyUser'] = $d['data']['contracts'][3]['idempotencyUser'];
+
+                return $d;
+            },
             'a duplicate email' => fn (array $d) => array_replace_recursive($d, ['users' => [1 => ['email' => 'ADMIN@example.com']]]),
             'a missing settings object' => function (array $d) {
                 unset($d['data']['settings']);
@@ -333,7 +357,7 @@ class SuiteTransferTest extends TestCase
         $this->import($document, [['from' => 'ftp://x', 'to' => 'https://y.example']])->assertStatus(400)->assertJsonPath('error', 'invalid_document');
 
         $this->assertSame($before, [User::query()->count(), Contract::query()->count(), Setting::current()->toArray()]);
-        $this->assertSame(20, Contract::query()->where('demo', true)->count(), 'The example data stays when the import is refused.');
+        $this->assertSame(21, Contract::query()->where('demo', true)->count(), 'The example data stays when the import is refused.');
         $this->assertNull(Setting::current()->suite_import_id);
     }
 
@@ -367,7 +391,10 @@ class SuiteTransferTest extends TestCase
         $this->import($document, [
             ['from' => 'https://documents.old.example', 'to' => 'https://documents.new.example'],
             ['from' => 'https://documents.old.example/documents', 'to' => 'https://docs.new.example/d'],
+            ['from' => 'https://quotes.old.example', 'to' => 'https://quotes.new.example'],
         ])->assertOk();
+
+        $this->assertSame('https://quotes.new.example/quotes/42', Contract::query()->where('title', 'Toimiston remontti')->sole()->source_url);
 
         $this->assertSame(
             ['https://docs.new.example/d/5', '\\\\fileserver\\sopimukset\\vuokra.pdf', 'https://documents.old.example.org/x'],

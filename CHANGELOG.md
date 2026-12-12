@@ -6,6 +6,26 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-12
+
+### Added
+
+- `POST /api/suite/contract-drafts`: another JSP-IT Business Suite app, for example Quotation Calculator with an
+  accepted quotation, makes a contract draft with the person's own access token (the `admin` or `editor` role). The
+  customer becomes the partner, and an existing partner with the same business ID or name is used. The answer gives
+  the draft's id and address. Idempotent with an `Idempotency-Key`; errors follow the JSP-IT interoperability
+  standard.
+- Contract status **Draft**: a draft has no deadlines, sends no reminders and is not counted as an active contract.
+  Its page asks to check the terms and has **Activate**; the dashboard tells how many drafts are waiting, and the
+  contract list can show only drafts.
+- A contract made in another suite app shows where it came from, with a link to the record there.
+- The demo data has a draft made from a quotation. The suite export and import keep where a contract came from, and
+  the import rewrites its link with the other suite addresses.
+
+### Security
+
+- Updated laravel/framework to 13.46.0 and guzzlehttp/guzzle to 8.7.0 for their security fixes.
+
 ## [0.5.1] - 2026-12-08
 
 ### Added
@@ -117,7 +137,8 @@ First release.
 - Docker image and Compose setup with a scheduler service; SQLite by default, PostgreSQL supported.
 - Sample data (`SEED_DEMO_DATA=true` or `php artisan db:seed`).
 
-[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/JSP-IT/contract-reminder/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/JSP-IT/contract-reminder/compare/v0.4.1...v0.4.2

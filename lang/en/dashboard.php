@@ -18,6 +18,8 @@ return [
     'renewals_empty' => 'No automatic renewals coming up.',
     'notice_by' => 'Notice by :date',
     'notice_passed' => 'Notice deadline passed on :date',
+    'drafts' => ':count contract draft is waiting to be checked and activated.|:count contract drafts are waiting to be checked and activated.',
+    'drafts_link' => 'Show the drafts',
     'scheduler_stale_title' => 'Reminders have not run recently',
     'scheduler_last_run' => 'Last run: :time.',
     'scheduler_never' => 'The reminder task has never run.',

@@ -40,7 +40,7 @@ final class ReminderSender
 
         $contracts = Contract::query()
             ->current()
-            ->where('status', '!=', ContractStatus::Ended->value)
+            ->whereIn('status', ContractStatus::runningValues())
             ->with(['owner', 'partner'])
             ->orderBy('id')
             ->get();
