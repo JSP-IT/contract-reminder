@@ -6,6 +6,22 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-12
+
+### Added
+
+- **Find in another app** on the new partner form: with `SUITE_DIRECTORY_URL` set to Quotation Calculator's
+  internal address, a search finds its customers with the person's own access token, and **Use these details**
+  fills in the form. The partner keeps a link to the customer there, shown as **Copied from** on its page. When the
+  other app is down, does not accept the person or has no directory, the form says so and works as before.
+- `GET /api/suite/directory?q=&limit=`: the partners (name, business ID, contact person, email, phone, address and
+  the page's address) for another JSP-IT Business Suite app to fill in its own form, for every role. Errors follow
+  the JSP-IT interoperability standard.
+- Single sign-on keeps the person's access and refresh tokens in the encrypted server-side session for calls to other
+  suite apps, and refreshes the access token when it is about to expire.
+- The suite export and import keep where a partner was copied from, and the import rewrites its link with the other
+  suite addresses.
+
 ## [0.6.0] - 2026-12-12
 
 ### Added
