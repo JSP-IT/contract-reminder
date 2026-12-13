@@ -13,7 +13,7 @@ use Throwable;
 
 /**
  * The person's own access token for calls to other apps of JSP-IT Business Suite, such as finding a partner's details
- * in Quotation Calculator. Single sign-on keeps the tokens in the server-side session, which is stored encrypted in
+ * in Quotation Calculator, and for the suite bar's calls to the suite dashboard. Single sign-on keeps the tokens in the server-side session, which is stored encrypted in
  * the database; they never go to the browser or into logs, and signing out discards them with the session.
  *
  * An access token that expires within 30 seconds is refreshed with the refresh token. Requests of the same session
@@ -39,6 +39,12 @@ final class SessionTokens
             return;
         }
         $session->put(self::SESSION_KEY, ['user' => $user->id, ...$tokens->toArray()]);
+    }
+
+    /** The session holds tokens of the signed-in person (they may still need a refresh). */
+    public static function has(Request $request): bool
+    {
+        return self::read($request) !== null;
     }
 
     /** A valid access token of the signed-in person, refreshed if needed, or null when they must sign in again. */

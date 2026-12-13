@@ -59,6 +59,28 @@ return [
             'key' => 'Must be 1 to 80 letters, digits or the characters _ . : -',
         ],
     ],
+    'notifications' => [
+        'since' => 'since must be a date and time (RFC 3339), such as 2026-11-12T08:00:00Z.',
+        'kinds' => [
+            'notice_reminder' => 'Notice deadline reminders',
+            'decision_reminder' => 'Renewal decision reminders',
+            'expiry_reminder' => 'Contract end reminders',
+            'review_reminder' => 'Review date reminders',
+        ],
+        'due' => [
+            'notice' => 'Notice deadline on :date: :title',
+            'decision' => 'Renewal decision due on :date: :title',
+            'expiry' => 'Contract ends on :date: :title',
+            'review' => 'Review date on :date: :title',
+        ],
+        'passed' => [
+            'notice' => 'Notice deadline passed on :date: :title',
+            'decision' => 'Renewal decision was due on :date: :title',
+            'expiry' => 'Contract ended on :date but is not marked as ended: :title',
+            'review' => 'Review date passed on :date: :title',
+        ],
+        'no_owner' => 'No active owner: you are reminded as an administrator',
+    ],
     'directory' => [
         'forbidden' => 'You have no access to Contract Reminder. Ask your administrator.',
         'q' => 'q must be at most :max characters.',

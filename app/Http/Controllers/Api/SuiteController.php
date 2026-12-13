@@ -239,7 +239,7 @@ abstract class SuiteController extends Controller
     }
 
     /** Plain text on one line, at most $max characters. */
-    private static function clip(string $text, int $max): string
+    protected static function clip(string $text, int $max): string
     {
         $text = trim((string) preg_replace('/\s+/u', ' ', $text));
 
