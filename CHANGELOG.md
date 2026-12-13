@@ -6,6 +6,25 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-13
+
+### Added
+
+- `GET /api/suite/notifications?since=`: the person's deadline reminders for the bell of the JSP-IT Business Suite
+  dashboard. They are the reminders that the emails send (notice deadlines, renewal decisions, contract ends and
+  review dates, on the contract's reminder days, to the owner, or to the administrators for a contract without an
+  active owner or other addresses), but they do not depend on email: a reminder is there from the start of the day
+  its step is reached, also when the email failed or email reminders are off. Each later step makes it unread again,
+  and a deadline that has passed while it still needs attention gets a notification of its own. Four kinds, so each
+  can be turned off in the dashboard. Errors follow the JSP-IT interoperability standard.
+- **Suite bar**: with single sign-on and `SUITE_URL`, the header shows the suite's bell with the number of unread
+  notifications next to the link back to the dashboard, and the suite administrators' messages as banners under the
+  header, with **Read more** and **Dismiss**. The page loads it after it has appeared from `GET /suite-bar`, which asks
+  the dashboard with the person's own access token (3 seconds at most, kept for a minute), and refreshes the count
+  every five minutes. Nothing shows when the dashboard is down, slow or answers something unexpected.
+- New optional setting `SUITE_INTERNAL_URL`: the dashboard's address for calls from the server, for example
+  `http://portal:8080` in the suite's Compose network. Without it `SUITE_URL` is used.
+
 ## [0.7.0] - 2026-12-12
 
 ### Added
@@ -153,7 +172,9 @@ First release.
 - Docker image and Compose setup with a scheduler service; SQLite by default, PostgreSQL supported.
 - Sample data (`SEED_DEMO_DATA=true` or `php artisan db:seed`).
 
-[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/JSP-IT/contract-reminder/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.4.2...v0.5.0

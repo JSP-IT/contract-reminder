@@ -12,8 +12,8 @@ We aim to acknowledge reports within 5 business days and will agree on a fix and
 
 | Version | Supported |
 | --- | --- |
-| 0.5.x | Yes |
-| < 0.5 | No |
+| 0.8.x | Yes |
+| < 0.8 | No |
 
 ## Scope
 
@@ -40,7 +40,13 @@ through a single request.
   application's client, and count or list only what the person may see. Only the `admin` role can add or remove
   demo data. Demo rows are marked in the database and removed by that mark only; the demo users have `.invalid`
   email addresses and no password, and are never signed in or linked by single sign-on. Demo contracts send no
-  reminders, and demo users and `.invalid` addresses never receive email.
+  reminders, and demo users and `.invalid` addresses never receive email. The notifications endpoint gives a person
+  only the reminders of their own contracts (and, to administrators, of contracts without an active owner).
+- **Suite bar (optional):** with single sign-on and `SUITE_URL`, the server asks the suite dashboard for the bell and
+  the administrators' messages with the person's own access token, kept in the encrypted server-side session and
+  never sent to the browser. The dashboard's answer is checked (types, lengths, `http` and `https` links only, the
+  panel's address under `SUITE_URL`), and the page's script shows its texts as plain text. A dismissal is a `POST`
+  with the CSRF token.
 - **Moving to another suite installation:** only the `admin` role can export all data or import it. The export
   contains no passwords, sessions, single sign-on subjects or demo data. The import works only while the
   application has no contracts, partners or categories of its own, checks the whole document before writing
@@ -72,7 +78,7 @@ through a single request.
 - **Container:** the image runs as the unprivileged `www-data` user, the application code is read-only for it, and
   only `/data`, `storage` and `bootstrap/cache` are writable.
 - **No external services:** no CDNs, web fonts, analytics or telemetry. The only outgoing connections are to the
-  SMTP server and the single sign-on provider you configure.
+  SMTP server, the single sign-on provider and the suite apps you configure.
 
 ## Running it safely
 
