@@ -44,6 +44,11 @@ return [
     // e.g. http://quotes:8080. Works with single sign-on only; empty hides the search.
     'directory_url' => rtrim(trim((string) env('SUITE_DIRECTORY_URL', '')), '/'),
 
+    // Internal addresses of the suite apps that take tasks (GET and POST /api/suite/tasks), normally Business
+    // Checklists and Employee Onboarding, separated by commas, e.g. http://checklists:3000,http://onboarding:8080.
+    // Works with single sign-on only; empty hides "Send as a task".
+    'task_urls' => trim((string) env('SUITE_TASK_URLS', '')),
+
     // Seconds that the provider's discovery document and signing keys are cached.
     'cache_seconds' => 300,
 ];

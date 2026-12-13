@@ -2,6 +2,7 @@
     use App\Enums\ContractStatus;
     use App\Enums\RenewalType;
     use App\Support\Format;
+    use App\Tasks\SuiteTasks;
     $today = today();
     $offsets = $contract->reminderOffsets($settings);
     $canEdit = auth()->user()->can('update', $contract);
@@ -42,6 +43,13 @@
         </div>
     @endif
 
+    @foreach ($cleared as $task)
+        <p class="alert-success alert mb-6" role="status" data-review-cleared>{{ __('tasks.review_cleared', ['date' => Format::date($task->deadline_on), 'app' => $task->app_name]) }}</p>
+    @endforeach
+    @if ($taskGone)
+        <p class="alert-warning alert mb-6" role="status">{{ __('tasks.gone') }}</p>
+    @endif
+
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="space-y-6 lg:col-span-2">
             <section class="card" aria-labelledby="deadlines-heading">
@@ -60,15 +68,44 @@
                 @else
                     <ul class="divide-y divide-slate-100">
                         @foreach ($schedule->deadlines as $deadline)
-                            <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 urgency-bar-{{ $deadline->urgency($today)->value }}">
-                                <div>
-                                    <p class="font-medium">{{ $deadline->type->label() }}: <time datetime="{{ Format::iso($deadline->date) }}">{{ Format::date($deadline->date) }}</time></p>
-                                    <p class="text-sm text-slate-600">{{ __('contracts.show.deadline_help.'.$deadline->type->value) }}</p>
+                            @php($key = SuiteTasks::key($deadline))
+                            @php($sent = $contract->deadlineTasks->filter(fn ($t) => $t->deadlineKey() === $key))
+                            <li id="deadline-{{ $key }}" class="px-5 py-3 urgency-bar-{{ $deadline->urgency($today)->value }}">
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <div>
+                                        <p class="font-medium">{{ $deadline->type->label() }}: <time datetime="{{ Format::iso($deadline->date) }}">{{ Format::date($deadline->date) }}</time></p>
+                                        <p class="text-sm text-slate-600">{{ __('contracts.show.deadline_help.'.$deadline->type->value) }}</p>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <x-urgency :deadline="$deadline" :today="$today" />
+                                        @if (in_array($key, $sendable, true))
+                                            <a href="{{ route('contracts.show', ['contract' => $contract, 'task' => $key]) }}#send-task" class="btn btn-secondary btn-sm" data-send-task="{{ $key }}"
+                                               aria-label="{{ __('tasks.send_label', ['deadline' => __('tasks.deadline', ['type' => $deadline->type->label(), 'date' => Format::date($deadline->date)])]) }}">{{ __('tasks.send') }}</a>
+                                        @endif
+                                    </div>
                                 </div>
-                                <x-urgency :deadline="$deadline" :today="$today" />
+                                @if ($sent->isNotEmpty())
+                                    <ul class="mt-2 space-y-1">
+                                        @foreach ($sent as $task)
+                                            <x-sent-task :task="$task" />
+                                        @endforeach
+                                    </ul>
+                                @endif
                             </li>
                         @endforeach
                     </ul>
+                @endif
+                @php($current = array_map(fn ($d) => SuiteTasks::key($d), $schedule->deadlines))
+                @php($earlier = $contract->deadlineTasks->reject(fn ($t) => in_array($t->deadlineKey(), $current, true))->sortByDesc('deadline_on'))
+                @if ($earlier->isNotEmpty())
+                    <div class="border-t border-slate-200 px-5 py-4" data-earlier-tasks>
+                        <h3 class="text-sm font-semibold">{{ __('tasks.earlier') }}</h3>
+                        <ul class="mt-2 space-y-2">
+                            @foreach ($earlier as $task)
+                                <x-sent-task :task="$task" :with-deadline="true" />
+                            @endforeach
+                        </ul>
+                    </div>
                 @endif
                 <dl class="dl-grid border-t border-slate-200 px-5 py-4">
                     <dt>{{ __('contracts.fields.start_date') }}</dt><dd>{{ Format::date($contract->start_date) }}</dd>
@@ -89,6 +126,74 @@
                 </dl>
                 <p class="border-t border-slate-200 px-5 py-3 text-xs text-slate-500">{{ __('contracts.disclaimer') }}</p>
             </section>
+
+            @if ($sending !== null && $targets !== null)
+                @php($sendingKey = SuiteTasks::key($sending))
+                @php($sentTo = $contract->deadlineTasks->filter(fn ($t) => $t->deadlineKey() === $sendingKey)->pluck('app')->all())
+                @php($failure = session('task_failure'))
+                <section id="send-task" class="card card-body space-y-4" aria-labelledby="send-task-heading" data-send-task-panel>
+                    <div>
+                        <h2 id="send-task-heading">{{ __('tasks.title') }}</h2>
+                        <p class="mt-1 font-medium">{{ __('tasks.deadline', ['type' => $sending->type->label(), 'date' => Format::date($sending->date)]) }}</p>
+                        <p class="mt-1 text-sm text-slate-600">{{ __('tasks.intro') }}</p>
+                        <p class="mt-1 text-sm text-slate-600">{{ __('tasks.finishes.'.($sending->type === \App\Enums\DeadlineType::Review ? 'review' : 'other')) }}</p>
+                    </div>
+                    @if ($contract->is_confidential)
+                        <p class="alert-warning alert">{{ __('tasks.confidential') }}</p>
+                    @endif
+                    @if ($targets->signIn || (is_array($failure) && $failure['state'] === SuiteTasks::SIGN_IN))
+                        <div class="alert-warning alert" role="status">
+                            <p>{{ __('tasks.sign_in') }}</p>
+                            <a href="{{ route('oidc.login', ['next' => route('contracts.show', ['contract' => $contract, 'task' => $sendingKey], false)]) }}" class="btn btn-secondary btn-sm mt-2">{{ __('tasks.sign_in_link') }}</a>
+                        </div>
+                    @elseif (is_array($failure))
+                        <p class="alert-error alert" role="alert">{{ match ($failure['state']) {
+                            'choose' => __('tasks.choose'),
+                            SuiteTasks::FORBIDDEN => __('tasks.errors.forbidden', ['app' => $failure['app']]),
+                            SuiteTasks::NOT_FOUND => __('tasks.errors.not_found', ['app' => $failure['app']]),
+                            default => __('tasks.errors.failed', ['app' => $failure['app']]),
+                        } }}</p>
+                    @endif
+                    @foreach ($targets->unreachable() as $source)
+                        <p class="alert-info alert" role="status">{{ __('tasks.unavailable', ['app' => $source->name]) }}</p>
+                    @endforeach
+                    @if (! $targets->signIn && $targets->usable() === [] && $targets->unreachable() === [])
+                        <p class="text-sm">{{ __('tasks.none') }}</p>
+                    @endif
+                    @if ($targets->usable() !== [])
+                        <form method="POST" action="{{ route('contracts.tasks.store', $contract) }}" class="space-y-4">
+                            @csrf
+                            <input type="hidden" name="deadline" value="{{ $sendingKey }}">
+                            @foreach ($targets->usable() as $source)
+                                <fieldset class="space-y-2" data-task-source="{{ $source->app }}">
+                                    <legend class="label">{{ $source->name }}</legend>
+                                    @if (in_array($source->app, $sentTo, true))
+                                        <p class="hint">{{ __('tasks.already_sent') }}</p>
+                                    @endif
+                                    @foreach ($source->targets as $target)
+                                        @php($value = $source->app.'/'.$target['id'])
+                                        <label class="flex items-start gap-2 text-sm">
+                                            <input type="radio" name="target" value="{{ $value }}" class="mt-1" required @checked(count($targets->usable()) === 1 && count($source->targets) === 1)>
+                                            <span>
+                                                <span class="font-medium">{{ $target['title'] }}</span>
+                                                @if ($target['detail'] !== '')
+                                                    <span class="block text-slate-600">{{ $target['detail'] }}</span>
+                                                @endif
+                                            </span>
+                                        </label>
+                                    @endforeach
+                                </fieldset>
+                            @endforeach
+                            <div class="flex flex-wrap gap-2">
+                                <button type="submit" class="btn btn-primary">{{ __('tasks.confirm') }}</button>
+                                <a href="{{ route('contracts.show', $contract) }}#deadline-{{ $sendingKey }}" class="btn btn-secondary">{{ __('app.cancel') }}</a>
+                            </div>
+                        </form>
+                    @else
+                        <a href="{{ route('contracts.show', $contract) }}#deadline-{{ $sendingKey }}" class="btn btn-secondary">{{ __('app.cancel') }}</a>
+                    @endif
+                </section>
+            @endif
 
             @if ($canEdit && ! $contract->isArchived())
                 <section class="card card-body" aria-labelledby="actions-heading">

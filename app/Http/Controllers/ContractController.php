@@ -11,6 +11,7 @@ use App\Models\Partner;
 use App\Models\Setting;
 use App\Models\User;
 use App\Reminders\ReminderSender;
+use App\Tasks\SuiteTasks;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -77,10 +78,23 @@ class ContractController extends Controller
         return redirect()->route('contracts.show', $contract)->with('status', __('contracts.created'));
     }
 
-    public function show(Contract $contract, ReminderSender $sender): View
+    /**
+     * The contract's page. With SUITE_TASK_URLS, the status of its deadlines' tasks in other suite apps is brought up
+     * to date first (see App\Tasks\SuiteTasks), and `task=<type>:<date>` opens "Send as a task" for that deadline with
+     * the targets of the other apps.
+     */
+    public function show(Request $request, Contract $contract, ReminderSender $sender, SuiteTasks $tasks): View
     {
         Gate::authorize('view', $contract);
-        $contract->load(['partner', 'category', 'owner', 'creator', 'documents']);
+        $cleared = $tasks->refresh($request, $contract);
+        if ($cleared !== []) {
+            $contract->refresh();
+        }
+        $contract->load(['partner', 'category', 'owner', 'creator', 'documents', 'deadlineTasks.sender']);
+
+        $user = $request->user();
+        $canSend = $user instanceof User && SuiteTasks::allowed($user, $contract);
+        $sending = $canSend ? SuiteTasks::find($contract, $request->query('task')) : null;
 
         return view('contracts.show', [
             'contract' => $contract,
@@ -88,6 +102,12 @@ class ContractController extends Controller
             'settings' => Setting::current(),
             'deliveries' => $contract->reminderDeliveries()->latest('id')->limit(20)->get(),
             'recipients' => $sender->recipients($contract, $sender->admins()),
+            'canSendTasks' => $canSend,
+            'sendable' => $canSend ? array_map(fn ($d) => SuiteTasks::key($d), SuiteTasks::sendable($contract)) : [],
+            'sending' => $sending,
+            'taskGone' => $canSend && $request->query->has('task') && $sending === null,
+            'targets' => $sending !== null ? $tasks->targets($request) : null,
+            'cleared' => $cleared,
         ]);
     }
 

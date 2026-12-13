@@ -7,6 +7,7 @@ use App\Enums\RenewalType;
 use App\Models\Category;
 use App\Models\Contract;
 use App\Models\ContractDocument;
+use App\Models\DeadlineTask;
 use App\Models\Partner;
 use App\Models\ReminderDelivery;
 use App\Models\Setting;
@@ -28,7 +29,7 @@ class SuiteTransferTest extends TestCase
     private const CLIENT_ID = 'contract-reminder';
 
     /** The tables of the application, in an order in which they can be emptied. */
-    private const TABLES = ['reminder_deliveries', 'contract_documents', 'contracts', 'partners', 'categories', 'sessions', 'users', 'settings'];
+    private const TABLES = ['contract_deadline_tasks', 'reminder_deliveries', 'contract_documents', 'contracts', 'partners', 'categories', 'sessions', 'users', 'settings'];
 
     private FakeOidcProvider $provider;
 
@@ -136,6 +137,13 @@ class SuiteTransferTest extends TestCase
             'contract_id' => $backup->id, 'user_id' => null, 'recipient' => 'it@example.com', 'deadline_type' => 'expiry', 'deadline_on' => '2026-04-09',
             'offset_days' => 30, 'status' => ReminderDelivery::FAILED, 'attempts' => 3, 'error' => 'Connection refused', 'sent_at' => null,
         ]);
+        // The notice deadline of the lease sent as a task to another suite app, done there.
+        (new DeadlineTask)->forceFill([
+            'contract_id' => $lease->id, 'deadline_type' => 'notice', 'deadline_on' => '2026-09-30', 'app' => 'business-checklists',
+            'app_name' => 'Business Checklists', 'task_id' => 'checklist-981', 'task_title' => 'Päätä irtisanomisesta: Toimitilan vuokrasopimus',
+            'task_url' => 'https://checklists.old.example/checklists/981', 'task_status' => 'done', 'task_done_at' => '2026-03-09 15:20:00',
+            'status_checked_at' => '2026-03-10 08:00:00', 'done_applied' => true, 'sent_by' => $maija->id, 'sent_at' => '2026-03-02 10:00:00',
+        ])->save();
         Setting::current()->forceFill([
             'organization_name' => 'Oikea Yritys Oy', 'default_reminder_days' => '60,14', 'email_reminders_enabled' => false, 'last_reminder_run_at' => '2026-03-10 07:00:00',
         ])->save();
@@ -209,7 +217,13 @@ class SuiteTransferTest extends TestCase
         $this->assertSame(1, $first['formatVersion']);
         $this->assertSame(trim((string) file_get_contents(base_path('VERSION'))), $first['appVersion']);
         $this->assertSame('2026-03-10T07:00:00Z', $first['exportedAt']);
-        $this->assertSame(['categories' => 2, 'partners' => 2, 'contracts' => 4, 'contractDocuments' => 3, 'reminderDeliveries' => 2], $first['counts']);
+        $this->assertSame(['categories' => 2, 'partners' => 2, 'contracts' => 4, 'contractDocuments' => 3, 'reminderDeliveries' => 2, 'deadlineTasks' => 1], $first['counts']);
+        $task = $first['data']['deadlineTasks'][0];
+        $this->assertSame(
+            [$lease->id, 'notice', '2026-09-30', 'business-checklists', 'checklist-981', 'https://checklists.old.example/checklists/981', 'done', '2026-03-09T13:20:00Z', true, $first['users'][1]['ref']],
+            [$task['contractId'], $task['deadlineType'], $task['deadlineOn'], $task['app'], $task['taskId'], $task['taskUrl'], $task['taskStatus'], $task['taskDoneAt'], $task['doneApplied'], $task['sentBy']],
+        );
+        $this->assertArrayNotHasKey('statusCheckedAt', $task, 'When the task was last asked is not exported.');
         $this->assertSame(['admin@example.com', 'maija.virtanen@example.com', 'former@example.com'], array_column($first['users'], 'email'));
         $this->assertSame([true, true, false], array_column($first['users'], 'active'));
         $this->assertSame(['locale' => 'en', 'emailReminders' => false], $first['users'][1]['prefs']);
@@ -279,7 +293,7 @@ class SuiteTransferTest extends TestCase
         $document = $this->export();
 
         $this->assertSame(['admin@example.com'], array_column($document['users'], 'email'));
-        $this->assertSame(['categories' => 0, 'partners' => 0, 'contracts' => 1, 'contractDocuments' => 0, 'reminderDeliveries' => 1], $document['counts']);
+        $this->assertSame(['categories' => 0, 'partners' => 0, 'contracts' => 1, 'contractDocuments' => 0, 'reminderDeliveries' => 1, 'deadlineTasks' => 0], $document['counts']);
         $this->assertSame([null, null, null], [$document['data']['contracts'][0]['owner'], $document['data']['contracts'][0]['createdBy'], $document['data']['contracts'][0]['partnerId']]);
         $this->assertNull($document['data']['reminderDeliveries'][0]['user']);
         $this->assertNull($document['data']['settings']['organizationName'], 'The name the example data filled in is not exported.');
@@ -341,6 +355,9 @@ class SuiteTransferTest extends TestCase
             'a source link that is not a web address' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [3 => ['sourceUrl' => 'javascript:alert(1)']]]]),
             'an invalid source app of a partner' => fn (array $d) => array_replace_recursive($d, ['data' => ['partners' => [0 => ['sourceApp' => 'Quotation Calculator']]]]),
             'a partner source link that is not a web address' => fn (array $d) => array_replace_recursive($d, ['data' => ['partners' => [0 => ['sourceUrl' => 'javascript:alert(1)']]]]),
+            'an invalid task id' => fn (array $d) => array_replace_recursive($d, ['data' => ['deadlineTasks' => [0 => ['taskId' => 'two words']]]]),
+            'a task link that is not a web address' => fn (array $d) => array_replace_recursive($d, ['data' => ['deadlineTasks' => [0 => ['taskUrl' => 'javascript:alert(1)']]]]),
+            'an unknown task status' => fn (array $d) => array_replace_recursive($d, ['data' => ['deadlineTasks' => [0 => ['taskStatus' => 'maybe']]]]),
             'an invalid idempotency key' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [3 => ['idempotencyKey' => 'two words']]]]),
             'a duplicate idempotency key' => function (array $d) {
                 $d['data']['contracts'][2]['idempotencyKey'] = $d['data']['contracts'][3]['idempotencyKey'];
@@ -402,7 +419,10 @@ class SuiteTransferTest extends TestCase
             ['from' => 'https://documents.old.example', 'to' => 'https://documents.new.example'],
             ['from' => 'https://documents.old.example/documents', 'to' => 'https://docs.new.example/d'],
             ['from' => 'https://quotes.old.example', 'to' => 'https://quotes.new.example'],
+            ['from' => 'https://checklists.old.example', 'to' => 'https://checklists.new.example'],
         ])->assertOk();
+
+        $this->assertSame('https://checklists.new.example/checklists/981', DeadlineTask::query()->sole()->task_url);
 
         $this->assertSame('https://quotes.new.example/quotes/42', Contract::query()->where('title', 'Toimiston remontti')->sole()->source_url);
 

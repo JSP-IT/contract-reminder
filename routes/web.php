@@ -11,6 +11,7 @@ use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\ContractActionController;
 use App\Http\Controllers\ContractController;
 use App\Http\Controllers\ContractExportController;
+use App\Http\Controllers\ContractTaskController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeadlineController;
 use App\Http\Controllers\LocaleController;
@@ -53,6 +54,8 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
         Route::post('/archive', 'archive')->name('archive');
         Route::post('/restore', 'restore')->name('restore');
     });
+    // A deadline as a task in another suite app (SUITE_TASK_URLS); answers 404 while that is off.
+    Route::post('/contracts/{contract}/tasks', [ContractTaskController::class, 'store'])->name('contracts.tasks.store')->middleware('throttle:30,1');
 
     Route::get('/deadlines', DeadlineController::class)->name('deadlines');
     Route::get('/calendar', CalendarController::class)->name('calendar');

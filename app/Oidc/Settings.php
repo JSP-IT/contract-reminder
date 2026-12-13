@@ -75,6 +75,25 @@ final class Settings
         return self::enabled() && self::directoryUrl() !== '';
     }
 
+    /**
+     * Internal base URLs of the suite apps that take tasks (SUITE_TASK_URLS, normally Business Checklists and Employee
+     * Onboarding), without trailing slashes, each once, in the order given.
+     *
+     * @return list<string>
+     */
+    public static function taskUrls(): array
+    {
+        $urls = array_map(fn (string $url) => rtrim(trim($url), '/'), explode(',', (string) config('oidc.task_urls')));
+
+        return array_values(array_unique(array_filter($urls, fn (string $url) => $url !== '')));
+    }
+
+    /** A contract's deadlines can be sent as tasks: SUITE_TASK_URLS is set and single sign-on is on. */
+    public static function tasksEnabled(): bool
+    {
+        return self::enabled() && self::taskUrls() !== [];
+    }
+
     /** The application's public base URL (APP_URL) without a trailing slash. */
     public static function baseUrl(): string
     {
@@ -143,6 +162,12 @@ final class Settings
             $problems[] = 'SUITE_DIRECTORY_URL takes the address of one app.';
         } elseif ($directory !== '' && ! self::isHttpUrl($directory)) {
             $problems[] = 'SUITE_DIRECTORY_URL must start with https:// or http://.';
+        }
+        foreach (self::taskUrls() as $url) {
+            if (! self::isHttpUrl($url)) {
+                $problems[] = 'SUITE_TASK_URLS must be addresses that start with https:// or http://, separated by commas.';
+                break;
+            }
         }
 
         return $problems;

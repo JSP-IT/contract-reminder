@@ -3,12 +3,14 @@
 namespace App\Demo;
 
 use App\Enums\ContractStatus;
+use App\Enums\DeadlineType;
 use App\Enums\NoticeUnit;
 use App\Enums\RenewalType;
 use App\Enums\UserRole;
 use App\Enums\ValuePeriod;
 use App\Models\Category;
 use App\Models\Contract;
+use App\Models\DeadlineTask;
 use App\Models\Partner;
 use App\Models\ReminderDelivery;
 use App\Models\User;
@@ -24,7 +26,8 @@ use Carbon\CarbonImmutable;
  *  - within 7 and 30 days: notice deadlines, renewal decisions and contract ends;
  *  - later: the rest, and history: an ended and an archived contract and reminders sent earlier;
  *  - two contracts added earlier today, one of them by the caller;
- *  - a draft that the caller made from an accepted quotation in Quotation Calculator today, waiting to be activated.
+ *  - a draft that the caller made from an accepted quotation in Quotation Calculator today, waiting to be activated;
+ *  - the notice deadline of the office lease, sent as a task to Business Checklists yesterday.
  */
 final class SuiteDemoContent
 {
@@ -255,6 +258,22 @@ final class SuiteDemoContent
             'source_app' => 'quotation-calculator',
             'source_title' => $this->t('Kerhohuoneen remontti', 'Club room renovation'),
         ]);
+
+        // The notice deadline of the lease was sent as a task to Business Checklists yesterday and is not done yet. The
+        // checklist is not in that app's example data and this app does not know its address, so the task has no link
+        // and is never asked about.
+        $leaseNotice = $lease->schedule($today)->noticeDeadline;
+        if ($leaseNotice !== null) {
+            $sent = $this->stored($today->subDay()->setTime(13, 40));
+            $task = new DeadlineTask;
+            $task->forceFill([
+                'contract_id' => $lease->id, 'deadline_type' => DeadlineType::Notice, 'deadline_on' => $leaseNotice,
+                'app' => 'business-checklists', 'app_name' => 'Business Checklists', 'task_id' => 'checklist-demo-1',
+                'task_title' => $this->t('Päätä irtisanomisesta: Toimitilan vuokrasopimus', 'Decide on giving notice: Office lease'),
+                'task_url' => null, 'task_status' => DeadlineTask::OPEN, 'sent_by' => $me->id, 'sent_at' => $sent,
+                'demo' => true, 'created_at' => $sent, 'updated_at' => $sent,
+            ])->save();
+        }
 
         // Reminders sent earlier: 30 days before the notice deadline of the lease, 7 days before that of the printers.
         foreach ([[$lease, 30], [$printer, 7]] as [$contract, $offset]) {

@@ -30,6 +30,7 @@ services:
       SUITE_URL: ${SUITE_URL:-}
       SUITE_INTERNAL_URL: ${SUITE_INTERNAL_URL:-}
       SUITE_DIRECTORY_URL: ${SUITE_DIRECTORY_URL:-}
+      SUITE_TASK_URLS: ${SUITE_TASK_URLS:-}
     volumes:
       - data:/data
     restart: unless-stopped
