@@ -343,7 +343,11 @@
                     </dd>
                     <dt>{{ __('contracts.fields.owner') }}</dt><dd>{{ $contract->owner?->name ?? '–' }}</dd>
                     <dt>{{ __('contracts.fields.value_amount') }}</dt>
-                    <dd>{{ Format::money($contract->value_amount, $contract->value_currency) }}@if ($contract->value_period) <span class="text-slate-600">({{ $contract->value_period->label() }})</span>@endif</dd>
+                    <dd>{{ Format::money($contract->value_amount, $contract->value_currency) }}@if ($contract->value_period) <span class="text-slate-600">({{ $contract->value_period->label() }})</span>@endif
+                        @if ($contract->value_amount !== null)
+                            <br><span class="text-slate-600" data-contract-value-terms>{{ $contract->value_direction->label() }}@if ($contract->value_vat_rate !== null) · {{ __('contracts.show.vat_rate', ['rate' => Format::percent($contract->value_vat_rate)]) }}@endif</span>
+                        @endif
+                    </dd>
                     <dt>{{ __('contracts.fields.notes') }}</dt>
                     <dd class="whitespace-pre-line">{{ $contract->notes ?: '–' }}</dd>
                     <dt>{{ __('contracts.show.created') }}</dt>

@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Enums\DeadlineType;
 use App\Enums\RenewalType;
+use App\Enums\ValueDirection;
+use App\Enums\ValuePeriod;
 use App\Models\Category;
 use App\Models\Contract;
 use App\Models\Partner;
@@ -88,6 +90,37 @@ class ContractTest extends TestCase
         $this->assertSame('60,30,7', $contract->reminder_days);
         $this->assertNull($contract->value_currency);
         $this->assertSame(DeadlineType::Expiry, $contract->next_deadline_type);
+    }
+
+    public function test_the_value_is_a_cost_or_income_with_an_optional_vat_rate(): void
+    {
+        $editor = $this->editor(['locale' => 'en']);
+
+        $this->actingAs($editor)->get(route('contracts.create'))->assertOk()
+            ->assertSee('name="value_vat_rate"', false)->assertSee('<option value="cost" selected>', false)->assertSee('Income: we are paid')
+            ->assertSee('<option value="quarterly"', false);
+
+        $this->post(route('contracts.store'), $this->validInput(['value_direction' => 'income', 'value_vat_rate' => '25,5 %', 'value_period' => 'quarterly']))->assertRedirect();
+        $contract = Contract::query()->sole();
+        $this->assertSame([ValueDirection::Income, '25.50', ValuePeriod::Quarterly], [$contract->value_direction, $contract->value_vat_rate, $contract->value_period]);
+        $this->get(route('contracts.show', $contract))->assertOk()->assertSee('Income: we are paid · VAT 25.5%, not included in the value');
+
+        // Without the fields a contract is a cost with the VAT not known; an update without them keeps them.
+        $this->post(route('contracts.store'), $this->validInput(['title' => 'Plain']))->assertRedirect();
+        $plain = Contract::query()->where('title', 'Plain')->sole();
+        $this->assertSame([ValueDirection::Cost, null], [$plain->value_direction, $plain->value_vat_rate]);
+        $this->put(route('contracts.update', $contract), $this->validInput(['value_vat_rate' => '25.5']))->assertRedirect();
+        $this->assertSame(ValueDirection::Income, $contract->fresh()->value_direction);
+
+        // Without a value there is no VAT rate.
+        $this->put(route('contracts.update', $contract), $this->validInput(['value_amount' => '', 'value_vat_rate' => '24']))->assertRedirect();
+        $this->assertNull($contract->fresh()->value_vat_rate);
+
+        foreach (['101', '-1', '25.555', 'many'] as $rate) {
+            $this->post(route('contracts.store'), $this->validInput(['value_vat_rate' => $rate]))->assertSessionHasErrors('value_vat_rate');
+        }
+        $this->post(route('contracts.store'), $this->validInput(['value_direction' => 'out']))->assertSessionHasErrors('value_direction');
+        $this->assertSame(2, Contract::query()->count());
     }
 
     public function test_reminders_can_be_turned_off_for_one_contract(): void

@@ -4,6 +4,7 @@ namespace App\Drafts;
 
 use App\Enums\ContractStatus;
 use App\Enums\RenewalType;
+use App\Enums\ValueDirection;
 use App\Models\Contract;
 use App\Models\Partner;
 use App\Models\User;
@@ -48,6 +49,9 @@ final class ContractDrafts
                 'value_amount' => $input['value']['amount'] ?? null,
                 'value_currency' => $input['value']['currency'] ?? null,
                 'value_period' => $input['value']['period'] ?? null,
+                // The other party is a customer: a draft comes from a sale such as an accepted quotation. The person
+                // can change it on the form before activating the draft.
+                'value_direction' => ValueDirection::Income,
                 'notes' => $input['notes'],
             ]);
             $contract->forceFill([

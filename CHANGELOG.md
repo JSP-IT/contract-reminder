@@ -6,6 +6,31 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-13
+
+### Added
+
+- `GET /api/suite/cashflow?from=&to=`: the payments of the contracts' values for the cash flow forecast of Cashflow
+  Planner in JSP-IT Business Suite, one item per payment (`contract:<id>:<date>`, stable), with the person's own
+  permissions and the confidentiality rules. A value is paid on the start date and then every month, quarter or year
+  on the same day; the payments stop at the contract's end (end date, end after notice, archiving), and an
+  automatically renewing or indefinite contract without notice runs to the end of the range. A draft made from another
+  suite app is included with the status `draft` (the app it came from leaves its own record out), and keeps its ids
+  when activated; other drafts, values in another currency and contracts without a value period are left out. `to` at most 731 days after `from`, at most 2,000
+  items; errors follow the JSP-IT interoperability standard (400 `invalid_range`).
+- A contract's value is a **cost** (we pay) or **income** (we are paid), and has an optional **VAT rate**: the value
+  is entered without VAT and the cash flow adds the VAT. Both are on the contract form and page, in the CSV export and
+  in the suite export and import. Existing contracts are costs with the VAT not known; so are the contracts of an
+  export made by an earlier version.
+- **Quarterly** value period, also for contract drafts from other apps.
+- New optional setting `APP_CURRENCY` (default `EUR`): the organisation's own currency, the default currency of a new
+  contract's value and the currency of the cash flow.
+- The sample and demo data have a customer's quarterly maintenance agreement as income, and VAT rates.
+
+### Changed
+
+- A contract draft made by another app, such as from an accepted quotation, is income.
+
 ## [0.10.0] - 2026-12-13
 
 ### Added
@@ -212,7 +237,8 @@ First release.
 - Docker image and Compose setup with a scheduler service; SQLite by default, PostgreSQL supported.
 - Sample data (`SEED_DEMO_DATA=true` or `php artisan db:seed`).
 
-[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.7.0...v0.8.0

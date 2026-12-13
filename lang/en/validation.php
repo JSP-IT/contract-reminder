@@ -24,6 +24,8 @@ return [
         'value_amount' => 'value',
         'value_currency' => 'currency',
         'value_period' => 'value period',
+        'value_direction' => 'cost or income',
+        'value_vat_rate' => 'VAT rate',
         'notify_emails' => 'additional recipients',
         'reminders' => 'reminders',
         'reminder_days' => 'reminder days',

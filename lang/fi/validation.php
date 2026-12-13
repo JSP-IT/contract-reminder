@@ -180,6 +180,8 @@ return [
         'value_amount' => 'arvo',
         'value_currency' => 'valuutta',
         'value_period' => 'arvon jakso',
+        'value_direction' => 'kulu vai tulo',
+        'value_vat_rate' => 'ALV-kanta',
         'notify_emails' => 'muut vastaanottajat',
         'reminders' => 'muistutukset',
         'reminder_days' => 'muistutuspäivät',

@@ -53,7 +53,7 @@ return [
             'before_start' => 'Ei saa olla ennen alkamispäivää (startDate).',
             'amount' => 'Pitää olla desimaaliluku merkkijonona, pisteellä ja enintään kahdella desimaalilla, esimerkiksi "1250.00".',
             'currency' => 'Pitää olla ISO 4217 -valuuttakoodi, esimerkiksi "EUR".',
-            'period' => 'Pitää olla one_time, monthly tai annual.',
+            'period' => 'Pitää olla one_time, monthly, quarterly tai annual.',
             'app' => 'Pitää olla sovelluksen tunniste: 1–40 pientä kirjainta, numeroa ja yhdysmerkkiä.',
             'url' => 'Pitää olla http- tai https-osoite, enintään 500 merkkiä.',
             'key' => 'Saa olla 1–80 kirjainta, numeroa tai merkkejä _ . : -',
@@ -85,5 +85,8 @@ return [
         'forbidden' => 'Sinulla ei ole pääsyä Sopimusmuistuttajaan. Kysy ylläpitäjältä.',
         'q' => 'q saa olla enintään :max merkkiä.',
         'limit' => 'limit pitää olla kokonaisluku 1–:max.',
+    ],
+    'cashflow' => [
+        'invalid_range' => 'from ja to pitää olla päiviä (VVVV-KK-PP), ja to saa olla from-päivänä tai enintään :max päivää sen jälkeen.',
     ],
 ];

@@ -53,7 +53,7 @@ return [
             'before_start' => 'Must not be before startDate.',
             'amount' => 'Must be a decimal string with a dot and at most two decimals, such as "1250.00".',
             'currency' => 'Must be an ISO 4217 currency code, such as "EUR".',
-            'period' => 'Must be one_time, monthly or annual.',
+            'period' => 'Must be one_time, monthly, quarterly or annual.',
             'app' => 'Must be an app id: 1 to 40 lowercase letters, digits and hyphens.',
             'url' => 'Must be an http or https address of at most 500 characters.',
             'key' => 'Must be 1 to 80 letters, digits or the characters _ . : -',
@@ -85,5 +85,8 @@ return [
         'forbidden' => 'You have no access to Contract Reminder. Ask your administrator.',
         'q' => 'q must be at most :max characters.',
         'limit' => 'limit must be a whole number from 1 to :max.',
+    ],
+    'cashflow' => [
+        'invalid_range' => 'from and to must be days (YYYY-MM-DD), with to not before from and at most :max days after it.',
     ],
 ];

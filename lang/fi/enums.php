@@ -45,6 +45,11 @@ return [
     'value_period' => [
         'one_time' => 'kertaluontoinen',
         'monthly' => 'kuukaudessa',
+        'quarterly' => 'neljännesvuodessa',
         'annual' => 'vuodessa',
+    ],
+    'value_direction' => [
+        'cost' => 'Kulu: me maksamme',
+        'income' => 'Tulo: meille maksetaan',
     ],
 ];

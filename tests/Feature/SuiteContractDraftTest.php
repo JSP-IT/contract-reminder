@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\ContractStatus;
 use App\Enums\RenewalType;
+use App\Enums\ValueDirection;
 use App\Enums\ValuePeriod;
 use App\Models\Contract;
 use App\Models\Partner;
@@ -153,7 +154,7 @@ class SuiteContractDraftTest extends TestCase
         $this->assertSame(ContractStatus::Draft, $contract->status);
         $this->assertSame(RenewalType::Fixed, $contract->renewal_type);
         $this->assertSame(['2027-01-04', '2027-03-31'], [$contract->start_date->toDateString(), $contract->end_date?->toDateString()]);
-        $this->assertSame(['12500.00', 'EUR', ValuePeriod::OneTime], [$contract->value_amount, $contract->value_currency, $contract->value_period]);
+        $this->assertSame(['12500.00', 'EUR', ValuePeriod::OneTime, ValueDirection::Income, null], [$contract->value_amount, $contract->value_currency, $contract->value_period, $contract->value_direction, $contract->value_vat_rate]);
         $this->assertSame(['Q-2026-0042', 'Accepted on 10.12.2026.'], [$contract->reference, $contract->notes]);
         $this->assertSame([$editor->id, $editor->id], [$contract->owner_id, $contract->created_by]);
         $this->assertSame(['quotation-calculator', 'Q-2026-0042 Office renovation', 'https://quotes.example.test/quotes/42'],
