@@ -6,6 +6,26 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-13
+
+### Added
+
+- **Send as a task**: with `SUITE_TASK_URLS` and single sign-on, people who may change a contract send its notice
+  deadline, renewal decision, contract end or review date as a task to another JSP-IT Business Suite app, such as a
+  new one-off checklist in Business Checklists or an onboarding in Employee Onboarding. The task gets the contract's
+  title, the deadline as its due date, the contract's owner as the responsible person and a link back to the
+  contract. The calls use the person's own access token; sending again to the same app gives the same task
+  (`Idempotency-Key`). A confidential contract warns that its title is seen in the other app.
+- The deadline shows **Sent as a task to <app>: <title>** with a link to the task and its status there (not done
+  yet, done with the date, or cancelled), asked when someone who may change the contract opens its page, at most once
+  a minute for each task and only until it is done or cancelled. When a review date's task is done, the review is
+  done: the review date is removed from the contract, once, if it has not been changed since. The other deadlines
+  only show the status, as their outcome (notice given or not, renewed or not) is recorded here.
+- When the other app is down, does not accept the person or the chosen place is gone, the form says so and nothing is
+  lost. Without `SUITE_TASK_URLS` or single sign-on nothing changes.
+- The suite export and import keep the deadlines sent as tasks (`deadlineTasks`) and rewrite their links; the demo
+  data has the office lease's notice deadline sent to Business Checklists.
+
 ## [0.8.0] - 2026-12-13
 
 ### Added
@@ -172,7 +192,8 @@ First release.
 - Docker image and Compose setup with a scheduler service; SQLite by default, PostgreSQL supported.
 - Sample data (`SEED_DEMO_DATA=true` or `php artisan db:seed`).
 
-[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.5.1...v0.6.0
