@@ -16,7 +16,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.8.0.** Deadline reminders in the JSP-IT Business Suite bell, and the suite's bell and administrators' messages in the header. See the [changelog](CHANGELOG.md).
+> **Status: v0.9.0.** A contract's deadlines can be sent as tasks to Business Checklists or Employee Onboarding in the JSP-IT Business Suite, with their status shown back. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -69,7 +69,8 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 - **Users and roles**: viewer, editor and administrator. Categories, users and settings are managed in the browser.
 - **Single sign-on** (optional) with Keycloak, Microsoft Entra ID or any other OpenID Connect provider, and a summary,
   the day's deadlines, an agenda, removable demo data, contract drafts from accepted quotations, partners shared
-  with Quotation Calculator's customers, deadline reminders in the suite's bell, the suite's notification count and
+  with Quotation Calculator's customers, deadlines sent as tasks to Business Checklists or Employee Onboarding with
+  their status shown back, deadline reminders in the suite's bell, the suite's notification count and
   administrators' messages in the header, and moving all data to another installation for the
   [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Finnish and English** user interface and emails; each user chooses their language.
@@ -122,7 +123,7 @@ Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the applic
 terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.8.0`, or `0.8` for the latest 0.8 release).
+`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.9.0`, or `0.9` for the latest 0.9 release).
 
 ### Sample data
 
@@ -151,12 +152,12 @@ an administrator can instead add marked demo data next to real data and remove i
 Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
 server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
 
-1. Download `contract-reminder-v0.8.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+1. Download `contract-reminder-v0.9.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
    and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
 2. Extract it and prepare the application:
 
    ```bash
-   cd contract-reminder-v0.8.0
+   cd contract-reminder-v0.9.0
    cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
    php artisan key:generate
    touch database/database.sqlite
@@ -302,6 +303,7 @@ All settings are environment variables (or `.env` lines). The most important one
 | `SUITE_URL` | *(none)* | Address of the JSP-IT Business Suite dashboard, linked from the header. With single sign-on it also turns on the [suite bar](#notifications-and-messages-in-the-suite). |
 | `SUITE_INTERNAL_URL` | *(none)* | Address of the suite dashboard for calls from this server, for example `http://portal:8080` inside the suite's Compose network. Empty uses `SUITE_URL`. |
 | `SUITE_DIRECTORY_URL` | *(none)* | Internal address of the suite app whose customers the new partner form searches, normally Quotation Calculator (for example `http://quotation-calculator:8080`). Needs single sign-on. See [Partners from other apps](#partners-from-other-apps). |
+| `SUITE_TASK_URLS` | *(none)* | Internal addresses of the suite apps that take tasks, normally Business Checklists and Employee Onboarding, separated by commas (for example `http://checklists:3000,http://onboarding:8080`). Needs single sign-on. See [Deadlines as tasks in other apps](#deadlines-as-tasks-in-other-apps). |
 
 Organisation name, default reminder days and the reminder switch are changed in **Settings**.
 
@@ -386,8 +388,8 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   JSON document (format `contract-reminder-suite-export`, version 1): `users` (every user except the demo users,
   with a `ref`, the email address, the name, whether they are active and their `prefs`: `locale` and
   `emailReminders`) and `data` with `settings` (`organizationName`, `defaultReminderDays`, `emailRemindersEnabled`,
-  `lastReminderRunAt`) and the lists `categories`, `partners`, `contracts`, `contractDocuments` and
-  `reminderDeliveries`. Records keep their ids and refer to each other by id (`partnerId`, `categoryId`,
+  `lastReminderRunAt`) and the lists `categories`, `partners`, `contracts`, `contractDocuments`,
+  `reminderDeliveries` and `deadlineTasks` (deadlines sent as tasks to other suite apps). Records keep their ids and refer to each other by id (`partnerId`, `categoryId`,
   `contractId`) and to people by ref (`owner`, `createdBy`, `user`); the field names are the columns in camelCase,
   times are UTC (RFC 3339), dates `YYYY-MM-DD` and amounts decimal strings. The deadlines calculated from a
   contract's terms are left out and calculated again on import. Demo data, passwords, sessions and single sign-on
@@ -396,8 +398,8 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   `POST /api/suite/import` (`{"exportId": …, "document": …, "urlRewrites": [{"from": …, "to": …}]}`) takes a
   document into an empty app in one transaction: the demo data is removed first, people are matched by email
   address or created without a password with the `viewer` role, the settings are replaced, links to other suite
-  apps in document references and in the source links of drafts and partners (`sourceApp`, `sourceTitle`,
-  `sourceUrl`) are rewritten, and the ids are kept. It answers 409 when the app has data of its
+  apps in document references, in the source links of drafts and partners (`sourceApp`, `sourceTitle`,
+  `sourceUrl`) and in the links of tasks (`taskUrl`) are rewritten, and the ids are kept. It answers 409 when the app has data of its
   own and 400 for another format or an invalid document, and changes nothing then. Nothing is sent, and the
   imported reminder history keeps sent reminders from being sent again. The import accepts up to 64 MB; without the
   Docker image, allow that for `/api/suite/import` in PHP (`post_max_size`) and the web server.
@@ -471,6 +473,36 @@ changes in either app stay in that app.
   (contract, types, lengths, http or https links) and entries that do not fit are left out.
 - Without `SUITE_DIRECTORY_URL` the search is not shown and Contract Reminder works on its own as before.
 
+### Deadlines as tasks in other apps
+
+With `SUITE_TASK_URLS` set to the internal addresses of the suite apps that take tasks (normally Business Checklists
+and Employee Onboarding), people who may change a contract see **Send as a task** on its notice deadline, renewal
+decision, contract end and review date. The form asks each app's `GET /api/suite/tasks/targets` and lists where the
+task can go: a new one-off checklist in Business Checklists, or an onboarding in progress in Employee Onboarding.
+**Send** calls that app's `POST /api/suite/tasks`. The task gets the contract's title (for example "Decide on giving
+notice: Office lease"), the deadline and the partner as its text, the deadline as its due date, the contract's owner
+as the responsible person (the sender when there is no active owner) and a link back to the contract. A renewal date
+cannot be sent: the notice deadline before it is the one to act on.
+
+- The deadline then shows **Sent as a task to &lt;app&gt;: &lt;title&gt;** with a link to the task, who sent it and when,
+  and the task's status there: not done yet, done (with the date) or cancelled. The status is asked with
+  `GET /api/suite/tasks?ids=` when someone who may change the contract opens its page, at most once a minute for each
+  task and only until the task is done or cancelled. Tasks of deadlines that are no longer in the schedule are listed
+  under **Earlier deadlines sent as tasks**.
+- **A done review task finishes the review**: the review date is removed from the contract, once, if it is still the
+  date that was sent; set a new review date for the next review. The other deadlines have no single "done" (notice may
+  or may not be given, a renewal may or may not be agreed), so their tasks only show their status, and notice,
+  renewal and ending are recorded on the contract as before.
+- Sending again to the same app gives the same task: the request has the `Idempotency-Key`
+  `contract-reminder:deadline:<contract>:<type>:<date>:<app>`. The same deadline can go to each app once.
+- The calls go from the server with the signed-in person's own access token, so the other app applies their own role
+  there; 5 seconds at most, without following redirects, the apps in parallel. When an app is down, does not accept
+  the person, or the chosen place is gone, the form says so and nothing is lost; after a password sign-in it asks to
+  sign in with single sign-on. The answers are checked (contract, app, types, lengths, http or https links) and shown
+  as plain text.
+- A confidential contract warns that everyone who can see the task in the other app sees the contract's title.
+- Without `SUITE_TASK_URLS` or single sign-on, nothing is shown and Contract Reminder works on its own as before.
+
 ## Architecture
 
 - **Laravel 13** (PHP 8.4+) with **Blade** templates and **Tailwind CSS 4** built by Vite. A few lines of plain
@@ -491,6 +523,7 @@ app/
   Http/Controllers/ pages and actions        Policies/ permissions
   Oidc/             single sign-on (OpenID Connect) and the JSP-IT Business Suite summary
   Directory/        search in another suite app's directory for the partner form
+  Tasks/            deadlines as tasks in other suite apps, and their status
   Demo/             demo data of the JSP-IT Business Suite
   Transfer/         export to and import from another JSP-IT Business Suite installation
   Models/ Enums/ Support/ (formatting, CSV, search)
@@ -505,7 +538,7 @@ tests/Unit          deadline rules           tests/Feature  pages, permissions, 
   signature, issuer, audience, expiry and nonce. The suite endpoints accept only signed access tokens for the
   application's client; only administrators can add or remove the suite's demo data, which is marked in the
   database and removed by that mark only, and export or import the application's data.
-- Calls to another suite app (the partner search) go from the server with the person's own access token, which
+- Calls to another suite app (the partner search, deadlines sent as tasks) go from the server with the person's own access token, which
   stays in the encrypted server-side session; they time out after 5 seconds, do not follow redirects, and their
   answers are checked before anything is shown.
 - Sign-in with email and password (bcrypt, at least 10 characters). Five failed attempts lock the account for 15

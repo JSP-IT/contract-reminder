@@ -5,6 +5,7 @@ namespace App\Demo;
 use App\Models\Category;
 use App\Models\Contract;
 use App\Models\ContractDocument;
+use App\Models\DeadlineTask;
 use App\Models\Partner;
 use App\Models\ReminderDelivery;
 use App\Models\Setting;
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\DB;
 final class SuiteDemo
 {
     /** The tables that get demo rows, with their models. */
-    private const MODELS = [Contract::class, ContractDocument::class, ReminderDelivery::class, Partner::class, Category::class, User::class, Setting::class];
+    private const MODELS = [Contract::class, ContractDocument::class, ReminderDelivery::class, DeadlineTask::class, Partner::class, Category::class, User::class, Setting::class];
 
     /** The organisation name the demo gives to empty settings, in both languages. */
     public const ORGANIZATION = ['fi' => 'Esimerkki Oy', 'en' => 'Example Ltd'];
@@ -55,8 +56,8 @@ final class SuiteDemo
     /**
      * Removes every demo row and nothing else. A real record that refers to a demo record keeps existing and loses the
      * reference, as when the demo record is removed in the application: a real contract loses its demo owner, creator,
-     * category or partner, and a real reminder delivery its demo user. What belongs to a demo contract (documents and
-     * reminder deliveries) goes with it, as when a contract is deleted.
+     * category or partner, and a real reminder delivery its demo user. What belongs to a demo contract (documents,
+     * reminder deliveries and deadlines sent as tasks) goes with it, as when a contract is deleted.
      */
     public function remove(): void
     {
@@ -74,9 +75,11 @@ final class SuiteDemo
         $real(Contract::class)->whereIn('partner_id', Partner::query()->select('id')->where('demo', true))->update(['partner_id' => null]);
         $real(Contract::class)->whereIn('category_id', Category::query()->select('id')->where('demo', true))->update(['category_id' => null]);
         $real(ReminderDelivery::class)->whereIn('user_id', $users)->update(['user_id' => null]);
+        $real(DeadlineTask::class)->whereIn('sent_by', $users)->update(['sent_by' => null]);
 
         $ofDemoContracts = fn (Builder $q) => $q->where('demo', true)->orWhereIn('contract_id', $contracts);
         ReminderDelivery::query()->where($ofDemoContracts)->delete();
+        DeadlineTask::query()->where($ofDemoContracts)->delete();
         ContractDocument::query()->where($ofDemoContracts)->delete();
         Contract::query()->where('demo', true)->delete();
         Partner::query()->where('demo', true)->delete();

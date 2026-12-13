@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Contract;
 use App\Models\ContractDocument;
+use App\Models\DeadlineTask;
 use App\Models\Partner;
 use App\Models\ReminderDelivery;
 use App\Models\Setting;
@@ -23,7 +24,7 @@ class SuiteDemoTest extends TestCase
     private const CLIENT_ID = 'contract-reminder';
 
     /** The models that get demo rows. */
-    private const MODELS = [User::class, Category::class, Partner::class, Contract::class, ContractDocument::class, ReminderDelivery::class, Setting::class];
+    private const MODELS = [User::class, Category::class, Partner::class, Contract::class, ContractDocument::class, ReminderDelivery::class, DeadlineTask::class, Setting::class];
 
     private FakeOidcProvider $provider;
 
@@ -110,7 +111,7 @@ class SuiteDemoTest extends TestCase
         $this->assertLessThan(2.0, microtime(true) - $started, 'Adding the demo data is fast.');
 
         $rows = $this->demoRows();
-        $this->assertSame(['User' => 3, 'Category' => 6, 'Partner' => 17, 'Contract' => 21, 'ContractDocument' => 5, 'ReminderDelivery' => 2, 'Setting' => 1], $rows);
+        $this->assertSame(['User' => 3, 'Category' => 6, 'Partner' => 17, 'Contract' => 21, 'ContractDocument' => 5, 'ReminderDelivery' => 2, 'DeadlineTask' => 1, 'Setting' => 1], $rows);
         $response->assertExactJson(['contract' => 1, 'app' => self::CLIENT_ID, 'demo' => ['present' => true, 'items' => array_sum($rows)]]);
         $this->assertSame(0, Contract::query()->where('demo', false)->count(), 'Every row the demo adds is marked.');
         $this->assertSame(0, Partner::query()->where('demo', false)->count());
@@ -118,6 +119,11 @@ class SuiteDemoTest extends TestCase
         // One contract is a draft made from a quotation, waiting to be checked: it has no deadlines.
         $draft = Contract::query()->where('status', 'draft')->sole();
         $this->assertSame(['quotation-calculator', null, null], [$draft->source_app, $draft->source_url, $draft->next_deadline_on]);
+
+        // The lease's notice deadline was sent as a task, without a link: the checklist is in another app's example data.
+        $task = DeadlineTask::query()->sole();
+        $lease = $task->contract;
+        $this->assertSame(['notice', $lease->notice_deadline?->toDateString(), 'business-checklists', null, 'open'], [$task->deadline_type->value, $task->deadline_on->toDateString(), $task->app, $task->task_url, $task->task_status]);
 
         // The caller is linked like at sign-in, is not a demo user and owns a share of the contracts.
         $caller = $this->caller();

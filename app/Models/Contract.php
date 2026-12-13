@@ -145,6 +145,12 @@ class Contract extends Model
         return $this->hasMany(ReminderDelivery::class);
     }
 
+    /** @return HasMany<DeadlineTask, $this> The deadlines sent as tasks to other suite apps. */
+    public function deadlineTasks(): HasMany
+    {
+        return $this->hasMany(DeadlineTask::class);
+    }
+
     public function terms(): ContractTerms
     {
         return new ContractTerms(

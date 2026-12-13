@@ -12,13 +12,14 @@ use App\Enums\UserRole;
 use App\Enums\ValuePeriod;
 use App\Models\Category;
 use App\Models\Contract;
+use App\Models\DeadlineTask;
 use App\Models\ReminderDelivery;
 use App\Models\User;
 
 /**
  * What Contract Reminder's suite export holds (see SuiteExport and SuiteImport): the settings, the categories,
- * partners, contracts (with the source and idempotency key of drafts made from other suite apps), document references
- * and the log of sent reminders, which keeps an imported installation from sending the same reminders again. The
+ * partners, contracts (with the source and idempotency key of drafts made from other suite apps), document references,
+ * the deadlines sent as tasks to other suite apps and the log of sent reminders, which keeps an imported installation from sending the same reminders again. The
  * deadlines that the application calculates from a contract's terms are not exported; the import calculates them
  * again.
  */
@@ -118,6 +119,24 @@ final class SuiteData
                 'sent_at' => '?datetime',
                 ...$timestamps,
             ], unique: [['contract_id', 'deadline_type', 'deadline_on', 'offset_days', 'recipient']]),
+            // Deadlines sent as tasks to another suite app (POST /api/suite/tasks): the task there, its address and its
+            // status as that app last told it. When it was last asked is not exported: the task is asked again.
+            new Table('deadlineTasks', 'contract_deadline_tasks', [
+                'contract_id' => 'ref:contracts',
+                'deadline_type' => 'enum:'.DeadlineType::class,
+                'deadline_on' => 'date',
+                'app' => 'string:40',
+                'app_name' => 'string:100',
+                'task_id' => 'string:80',
+                'task_title' => 'string:200',
+                'task_url' => '?url:500',
+                'task_status' => '?in:'.implode(':', DeadlineTask::STATUSES),
+                'task_done_at' => '?datetime',
+                'done_applied' => 'bool',
+                'sent_by' => '?user',
+                'sent_at' => 'datetime',
+                ...$timestamps,
+            ], links: ['task_url'], unique: [['contract_id', 'deadline_type', 'deadline_on', 'app']]),
         ];
     }
 
@@ -183,6 +202,11 @@ final class SuiteData
             'settings' => ReminderPlanner::parse($row['default_reminder_days']) === null ? 'defaultReminderDays is not a list of days' : null,
             'contracts' => self::contractProblem($row),
             'partners' => $row['source_app'] !== null && preg_match('/^[a-z0-9-]{1,40}$/', $row['source_app']) !== 1 ? 'sourceApp is not an app id' : null,
+            'deadlineTasks' => match (true) {
+                preg_match('/^[a-z0-9-]{1,40}$/', $row['app']) !== 1 => 'app is not an app id',
+                preg_match('/^[A-Za-z0-9_.:-]{1,80}$/', $row['task_id']) !== 1 => 'taskId is not a task id',
+                default => null,
+            },
             default => null,
         };
     }
