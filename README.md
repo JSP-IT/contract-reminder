@@ -91,6 +91,8 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 | **New contract**: terms, reminders and documents | **Settings**: default reminder days and email status |
 | ![Finnish dashboard](docs/screenshots/dashboard-fi.png) | ![Finnish calendar](docs/screenshots/calendar-fi.png) |
 | **Yleiskatsaus**: the dashboard in Finnish | **Kalenteri**: the calendar in Finnish |
+| ![Contract page in the dark theme](docs/screenshots/contract-dark.png) | ![Contract form in the dark theme](docs/screenshots/contract-form-dark.png) |
+| **Contract** in the dark theme | **New contract** in the dark theme |
 
 ## Quick start
 
