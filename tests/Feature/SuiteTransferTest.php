@@ -11,6 +11,7 @@ use App\Models\DeadlineTask;
 use App\Models\Partner;
 use App\Models\ReminderDelivery;
 use App\Models\Setting;
+use App\Models\TrackedDocument;
 use App\Models\User;
 use App\Transfer\SuiteData;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -144,6 +145,13 @@ class SuiteTransferTest extends TestCase
             'task_url' => 'https://checklists.old.example/checklists/981', 'task_status' => 'done', 'task_done_at' => '2026-03-09 15:20:00',
             'status_checked_at' => '2026-03-10 08:00:00', 'done_applied' => true, 'sent_by' => $maija->id, 'sent_at' => '2026-03-02 10:00:00',
         ])->save();
+        // The insurance certificate the lease requires, added to the suite app that tracks documents' expiry.
+        (new TrackedDocument)->forceFill([
+            'contract_id' => $lease->id, 'app' => 'document-expiry-tracker', 'document_id' => '57', 'title' => 'Vastuuvakuutustodistus',
+            'url' => 'https://documents.old.example/documents/57', 'status' => 'expiring', 'expiry_on' => '2026-04-01', 'renewed_on' => '2025-04-01',
+            'status_checked_at' => '2026-03-10 08:00:00', 'idempotency_key' => 'contract-reminder:document:'.$lease->id.':abcdefghij0123456789',
+            'added_by' => $maija->id, 'added_at' => '2026-03-02 10:05:00',
+        ])->save();
         Setting::current()->forceFill([
             'organization_name' => 'Oikea Yritys Oy', 'default_reminder_days' => '60,14', 'email_reminders_enabled' => false, 'last_reminder_run_at' => '2026-03-10 07:00:00',
         ])->save();
@@ -217,7 +225,13 @@ class SuiteTransferTest extends TestCase
         $this->assertSame(1, $first['formatVersion']);
         $this->assertSame(trim((string) file_get_contents(base_path('VERSION'))), $first['appVersion']);
         $this->assertSame('2026-03-10T07:00:00Z', $first['exportedAt']);
-        $this->assertSame(['categories' => 2, 'partners' => 2, 'contracts' => 4, 'contractDocuments' => 3, 'reminderDeliveries' => 2, 'deadlineTasks' => 1], $first['counts']);
+        $this->assertSame(['categories' => 2, 'partners' => 2, 'contracts' => 4, 'contractDocuments' => 3, 'reminderDeliveries' => 2, 'deadlineTasks' => 1, 'trackedDocuments' => 1], $first['counts']);
+        $tracked = $first['data']['trackedDocuments'][0];
+        $this->assertSame(
+            [$lease->id, 'document-expiry-tracker', '57', 'https://documents.old.example/documents/57', 'expiring', '2026-04-01', '2025-04-01', 'contract-reminder:document:'.$lease->id.':abcdefghij0123456789', $first['users'][1]['ref']],
+            [$tracked['contractId'], $tracked['app'], $tracked['documentId'], $tracked['url'], $tracked['status'], $tracked['expiryOn'], $tracked['renewedOn'], $tracked['idempotencyKey'], $tracked['addedBy']],
+        );
+        $this->assertArrayNotHasKey('statusCheckedAt', $tracked, 'When the document was last asked is not exported.');
         $task = $first['data']['deadlineTasks'][0];
         $this->assertSame(
             [$lease->id, 'notice', '2026-09-30', 'business-checklists', 'checklist-981', 'https://checklists.old.example/checklists/981', 'done', '2026-03-09T13:20:00Z', true, $first['users'][1]['ref']],
@@ -293,7 +307,7 @@ class SuiteTransferTest extends TestCase
         $document = $this->export();
 
         $this->assertSame(['admin@example.com'], array_column($document['users'], 'email'));
-        $this->assertSame(['categories' => 0, 'partners' => 0, 'contracts' => 1, 'contractDocuments' => 0, 'reminderDeliveries' => 1, 'deadlineTasks' => 0], $document['counts']);
+        $this->assertSame(['categories' => 0, 'partners' => 0, 'contracts' => 1, 'contractDocuments' => 0, 'reminderDeliveries' => 1, 'deadlineTasks' => 0, 'trackedDocuments' => 0], $document['counts']);
         $this->assertSame([null, null, null], [$document['data']['contracts'][0]['owner'], $document['data']['contracts'][0]['createdBy'], $document['data']['contracts'][0]['partnerId']]);
         $this->assertNull($document['data']['reminderDeliveries'][0]['user']);
         $this->assertNull($document['data']['settings']['organizationName'], 'The name the example data filled in is not exported.');
@@ -358,6 +372,10 @@ class SuiteTransferTest extends TestCase
             'an invalid task id' => fn (array $d) => array_replace_recursive($d, ['data' => ['deadlineTasks' => [0 => ['taskId' => 'two words']]]]),
             'a task link that is not a web address' => fn (array $d) => array_replace_recursive($d, ['data' => ['deadlineTasks' => [0 => ['taskUrl' => 'javascript:alert(1)']]]]),
             'an unknown task status' => fn (array $d) => array_replace_recursive($d, ['data' => ['deadlineTasks' => [0 => ['taskStatus' => 'maybe']]]]),
+            'an invalid document id' => fn (array $d) => array_replace_recursive($d, ['data' => ['trackedDocuments' => [0 => ['documentId' => 'two words']]]]),
+            'a document link that is not a web address' => fn (array $d) => array_replace_recursive($d, ['data' => ['trackedDocuments' => [0 => ['url' => 'javascript:alert(1)']]]]),
+            'an unknown document status' => fn (array $d) => array_replace_recursive($d, ['data' => ['trackedDocuments' => [0 => ['status' => 'fine']]]]),
+            'an invalid document key' => fn (array $d) => array_replace_recursive($d, ['data' => ['trackedDocuments' => [0 => ['idempotencyKey' => 'two words']]]]),
             'an invalid idempotency key' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [3 => ['idempotencyKey' => 'two words']]]]),
             'a duplicate idempotency key' => function (array $d) {
                 $d['data']['contracts'][2]['idempotencyKey'] = $d['data']['contracts'][3]['idempotencyKey'];
@@ -423,6 +441,7 @@ class SuiteTransferTest extends TestCase
         ])->assertOk();
 
         $this->assertSame('https://checklists.new.example/checklists/981', DeadlineTask::query()->sole()->task_url);
+        $this->assertSame('https://docs.new.example/d/57', TrackedDocument::query()->sole()->url);
 
         $this->assertSame('https://quotes.new.example/quotes/42', Contract::query()->where('title', 'Toimiston remontti')->sole()->source_url);
 

@@ -1,4 +1,5 @@
 @php
+    use App\Documents\SuiteDocuments;
     use App\Enums\ContractStatus;
     use App\Enums\RenewalType;
     use App\Support\Format;
@@ -195,6 +196,94 @@
                 </section>
             @endif
 
+            @if ($documentTargets !== null)
+                @php($docFailure = session('document_failure'))
+                @php($docApp = $documentTargets->name)
+                @php($oldKey = old('key'))
+                @php($formKey = is_string($oldKey) && preg_match(SuiteDocuments::FORM_KEY, $oldKey) === 1 ? $oldKey : SuiteDocuments::newFormKey())
+                <section id="add-document" class="card card-body space-y-4" aria-labelledby="add-document-heading" data-add-document-panel>
+                    <div>
+                        <h2 id="add-document-heading">{{ __('tracked.add', ['app' => $docApp]) }}</h2>
+                        <p class="mt-1 text-sm text-slate-600">{{ __('tracked.intro', ['app' => $docApp]) }}</p>
+                    </div>
+                    @if ($contract->is_confidential)
+                        <p class="alert-warning alert">{{ __('tracked.confidential', ['app' => $docApp]) }}</p>
+                    @endif
+                    @if ($documentTargets->state === SuiteTasks::SIGN_IN || (is_array($docFailure) && $docFailure['state'] === SuiteTasks::SIGN_IN))
+                        <div class="alert-warning alert" role="status">
+                            <p>{{ __('tracked.sign_in') }}</p>
+                            <a href="{{ route('oidc.login', ['next' => route('contracts.show', ['contract' => $contract, 'document' => 'add'], false)]) }}" class="btn btn-secondary btn-sm mt-2">{{ __('tasks.sign_in_link') }}</a>
+                        </div>
+                    @elseif (is_array($docFailure))
+                        <div class="alert-error alert" role="alert">
+                            <p>{{ match ($docFailure['state']) {
+                                SuiteTasks::FORBIDDEN => __('tracked.errors.forbidden', ['app' => $docApp]),
+                                SuiteTasks::NOT_FOUND => __('tracked.errors.not_found', ['app' => $docApp]),
+                                SuiteTasks::UNSUPPORTED => __('tracked.errors.unsupported', ['app' => $docApp]),
+                                SuiteDocuments::REJECTED => __('tracked.errors.rejected', ['app' => $docApp]),
+                                SuiteDocuments::REUSED => __('tracked.errors.reused', ['app' => $docApp]),
+                                default => __('tracked.errors.failed', ['app' => $docApp]),
+                            } }}</p>
+                            @if (($docFailure['issues'] ?? []) !== [])
+                                <ul class="mt-1 list-disc pl-5">
+                                    @foreach ($docFailure['issues'] as $issue)
+                                        <li>{{ $issue }}</li>
+                                    @endforeach
+                                </ul>
+                            @endif
+                        </div>
+                    @endif
+                    @if ($documentTargets->state === SuiteTasks::FORBIDDEN)
+                        <p class="alert-info alert" role="status">{{ __('tracked.errors.forbidden', ['app' => $docApp]) }}</p>
+                    @elseif ($documentTargets->state === SuiteTasks::UNSUPPORTED)
+                        <p class="alert-info alert" role="status">{{ __('tracked.errors.unsupported', ['app' => $docApp]) }}</p>
+                    @elseif ($documentTargets->state === SuiteTasks::UNREACHABLE)
+                        <p class="alert-info alert" role="status">{{ __('tracked.unavailable', ['app' => $docApp]) }}</p>
+                    @elseif ($documentTargets->state === SuiteTasks::OK && ! $documentTargets->usable())
+                        <p class="text-sm">{{ __('tracked.none_allowed', ['app' => $docApp]) }}</p>
+                    @endif
+                    @if ($documentTargets->usable())
+                        <form method="POST" action="{{ route('contracts.tracked-documents.store', $contract) }}" class="space-y-4">
+                            @csrf
+                            <input type="hidden" name="key" value="{{ $formKey }}">
+                            @error('key')
+                                <p class="field-error">{{ $message }}</p>
+                            @enderror
+                            <x-field name="title" :label="__('tracked.name')" :hint="__('tracked.name_hint')" maxlength="200" required />
+                            <fieldset class="space-y-2" @error('target') aria-describedby="f-target-error" @enderror>
+                                <legend class="label">{{ __('tracked.category') }} <span class="text-red-700" aria-hidden="true">*</span></legend>
+                                @foreach ($documentTargets->targets as $target)
+                                    <label class="flex items-start gap-2 text-sm">
+                                        <input type="radio" name="target" value="{{ $target['id'] }}" class="mt-1" required
+                                               @checked(old('target') === $target['id'] || (old('target') === null && count($documentTargets->targets) === 1))>
+                                        <span>
+                                            <span class="font-medium">{{ $target['title'] }}</span>
+                                            @if ($target['detail'] !== '')
+                                                <span class="block text-slate-600">{{ $target['detail'] }}</span>
+                                            @endif
+                                        </span>
+                                    </label>
+                                @endforeach
+                                @error('target')
+                                    <p id="f-target-error" class="field-error">{{ $message }}</p>
+                                @enderror
+                            </fieldset>
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                <x-field name="identifier" :label="__('tracked.identifier')" maxlength="200" />
+                                <x-field name="expiry_date" type="date" :label="__('tracked.expiry')" :hint="__('tracked.expiry_hint')" />
+                            </div>
+                            <x-field name="owner" :label="__('tracked.owner')" :hint="__('tracked.owner_hint')" :value="$contract->partner?->name" maxlength="200" />
+                            <div class="flex flex-wrap gap-2">
+                                <button type="submit" class="btn btn-primary">{{ __('tracked.confirm') }}</button>
+                                <a href="{{ route('contracts.show', $contract) }}#tracked-documents" class="btn btn-secondary">{{ __('app.cancel') }}</a>
+                            </div>
+                        </form>
+                    @else
+                        <a href="{{ route('contracts.show', $contract) }}#tracked-documents" class="btn btn-secondary">{{ __('app.cancel') }}</a>
+                    @endif
+                </section>
+            @endif
+
             @if ($canEdit && ! $contract->isArchived())
                 <section class="card card-body" aria-labelledby="actions-heading">
                     <h2 id="actions-heading" class="mb-4">{{ __('contracts.show.actions') }}</h2>
@@ -327,6 +416,25 @@
                     </ul>
                 @endif
             </section>
+
+            @if (SuiteDocuments::enabled() || $contract->trackedDocuments->isNotEmpty())
+                <section id="tracked-documents" class="card card-body" aria-labelledby="tracked-documents-heading" data-tracked-documents>
+                    <h2 id="tracked-documents-heading" class="mb-1">{{ __('tracked.title') }}</h2>
+                    <p class="mb-3 text-sm text-slate-600">{{ __('tracked.help', ['app' => SuiteDocuments::appName()]) }}</p>
+                    @if ($contract->trackedDocuments->isEmpty())
+                        <p class="text-sm text-slate-600">{{ __('tracked.empty') }}</p>
+                    @else
+                        <ul class="space-y-3">
+                            @foreach ($contract->trackedDocuments->sortBy(fn ($d) => ($d->expiry_on?->toDateString() ?? '9999-99-99').':'.str_pad((string) $d->id, 12, '0', STR_PAD_LEFT)) as $tracked)
+                                <x-tracked-document :document="$tracked" :contract="$contract" :can-remove="$canEdit && ! $contract->isArchived()" :today="$today" />
+                            @endforeach
+                        </ul>
+                    @endif
+                    @if ($canAddDocuments)
+                        <a href="{{ route('contracts.show', ['contract' => $contract, 'document' => 'add']) }}#add-document" class="btn btn-secondary btn-sm mt-3" data-add-document>{{ __('tracked.add', ['app' => SuiteDocuments::appName()]) }}</a>
+                    @endif
+                </section>
+            @endif
 
             @if ($canEdit && $contract->isArchived())
                 <form method="POST" action="{{ route('contracts.restore', $contract) }}">

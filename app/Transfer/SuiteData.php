@@ -14,12 +14,14 @@ use App\Models\Category;
 use App\Models\Contract;
 use App\Models\DeadlineTask;
 use App\Models\ReminderDelivery;
+use App\Models\TrackedDocument;
 use App\Models\User;
 
 /**
  * What Contract Reminder's suite export holds (see SuiteExport and SuiteImport): the settings, the categories,
  * partners, contracts (with the source and idempotency key of drafts made from other suite apps), document references,
- * the deadlines sent as tasks to other suite apps and the log of sent reminders, which keeps an imported installation from sending the same reminders again. The
+ * the deadlines sent as tasks to other suite apps, the documents added to the suite app that tracks their expiry and
+ * the log of sent reminders, which keeps an imported installation from sending the same reminders again. The
  * deadlines that the application calculates from a contract's terms are not exported; the import calculates them
  * again.
  */
@@ -137,6 +139,24 @@ final class SuiteData
                 'sent_at' => 'datetime',
                 ...$timestamps,
             ], links: ['task_url'], unique: [['contract_id', 'deadline_type', 'deadline_on', 'app']]),
+            // Documents the contracts require, added to the suite app that tracks their expiry (POST
+            // /api/suite/documents): the document there, its address, its status as that app last told it, and the
+            // Idempotency-Key of the request, so that sending the same form again after the move still finds it. When it
+            // was last asked is not exported: the document is asked again.
+            new Table('trackedDocuments', 'contract_tracked_documents', [
+                'contract_id' => 'ref:contracts',
+                'app' => 'string:40',
+                'document_id' => 'string:80',
+                'title' => 'string:200',
+                'url' => '?url:500',
+                'status' => '?in:'.implode(':', TrackedDocument::STATUSES),
+                'expiry_on' => '?date',
+                'renewed_on' => '?date',
+                'idempotency_key' => '?string:80',
+                'added_by' => '?user',
+                'added_at' => 'datetime',
+                ...$timestamps,
+            ], links: ['url'], unique: [['contract_id', 'app', 'document_id'], ['idempotency_key']]),
         ];
     }
 
@@ -205,6 +225,12 @@ final class SuiteData
             'deadlineTasks' => match (true) {
                 preg_match('/^[a-z0-9-]{1,40}$/', $row['app']) !== 1 => 'app is not an app id',
                 preg_match('/^[A-Za-z0-9_.:-]{1,80}$/', $row['task_id']) !== 1 => 'taskId is not a task id',
+                default => null,
+            },
+            'trackedDocuments' => match (true) {
+                preg_match('/^[a-z0-9-]{1,40}$/', $row['app']) !== 1 => 'app is not an app id',
+                preg_match('/^[A-Za-z0-9_.:-]{1,80}$/', $row['document_id']) !== 1 => 'documentId is not a document id',
+                $row['idempotency_key'] !== null && preg_match('/^[A-Za-z0-9_.:-]{1,80}$/', $row['idempotency_key']) !== 1 => 'idempotencyKey is not valid',
                 default => null,
             },
             default => null,

@@ -9,6 +9,7 @@ use App\Models\DeadlineTask;
 use App\Models\Partner;
 use App\Models\ReminderDelivery;
 use App\Models\Setting;
+use App\Models\TrackedDocument;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -24,7 +25,7 @@ class SuiteDemoTest extends TestCase
     private const CLIENT_ID = 'contract-reminder';
 
     /** The models that get demo rows. */
-    private const MODELS = [User::class, Category::class, Partner::class, Contract::class, ContractDocument::class, ReminderDelivery::class, DeadlineTask::class, Setting::class];
+    private const MODELS = [User::class, Category::class, Partner::class, Contract::class, ContractDocument::class, ReminderDelivery::class, DeadlineTask::class, TrackedDocument::class, Setting::class];
 
     private FakeOidcProvider $provider;
 
@@ -111,7 +112,7 @@ class SuiteDemoTest extends TestCase
         $this->assertLessThan(2.0, microtime(true) - $started, 'Adding the demo data is fast.');
 
         $rows = $this->demoRows();
-        $this->assertSame(['User' => 3, 'Category' => 6, 'Partner' => 17, 'Contract' => 21, 'ContractDocument' => 5, 'ReminderDelivery' => 2, 'DeadlineTask' => 1, 'Setting' => 1], $rows);
+        $this->assertSame(['User' => 3, 'Category' => 6, 'Partner' => 17, 'Contract' => 21, 'ContractDocument' => 5, 'ReminderDelivery' => 2, 'DeadlineTask' => 1, 'TrackedDocument' => 1, 'Setting' => 1], $rows);
         $response->assertExactJson(['contract' => 1, 'app' => self::CLIENT_ID, 'demo' => ['present' => true, 'items' => array_sum($rows)]]);
         $this->assertSame(0, Contract::query()->where('demo', false)->count(), 'Every row the demo adds is marked.');
         $this->assertSame(0, Partner::query()->where('demo', false)->count());
@@ -124,6 +125,10 @@ class SuiteDemoTest extends TestCase
         $task = DeadlineTask::query()->sole();
         $lease = $task->contract;
         $this->assertSame(['notice', $lease->notice_deadline?->toDateString(), 'business-checklists', null, 'open'], [$task->deadline_type->value, $task->deadline_on->toDateString(), $task->app, $task->task_url, $task->task_status]);
+
+        // The draft's liability insurance certificate is tracked in Document Expiry Tracker, also without a link.
+        $certificate = TrackedDocument::query()->sole();
+        $this->assertSame([$draft->id, 'document-expiry-tracker', null, 'expiring', '2026-03-24'], [$certificate->contract_id, $certificate->app, $certificate->url, $certificate->status, $certificate->expiry_on?->toDateString()]);
 
         // The caller is linked like at sign-in, is not a demo user and owns a share of the contracts.
         $caller = $this->caller();

@@ -6,6 +6,26 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-13
+
+### Added
+
+- **Add a document to Document Expiry Tracker**: with `SUITE_DOCUMENTS_URL` and single sign-on, people who may change
+  a contract add the insurance certificate, licence or permit that it requires to Document Expiry Tracker, in a
+  category of their choice, with its number, holder (the partner by default) and expiry date. The document gets the
+  contract's owner as the responsible person and a link back to the contract. The calls use the person's own access
+  token; sending the form again gives the same document (`Idempotency-Key`). A confidential contract warns that its
+  title is seen in the other app.
+- **Documents to keep valid** on the contract's page: each document with a link to it and its status there (valid,
+  expires soon, expired, does not expire or archived), the expiry date and the latest renewal, asked when someone who
+  may change the contract opens its page, at most once a minute for each document. A document whose expiry date has
+  passed since is shown as expired. **Remove** takes a document off the contract; it stays in Document Expiry
+  Tracker.
+- When Document Expiry Tracker is down, does not accept the person or the details, or the category is gone, the form
+  says so and keeps what was typed. Without `SUITE_DOCUMENTS_URL` or single sign-on nothing changes.
+- The suite export and import keep the documents (`trackedDocuments`) with their idempotency keys and rewrite their
+  links; the demo data has the club room renovation draft's liability insurance certificate.
+
 ## [0.9.0] - 2026-12-13
 
 ### Added
@@ -192,7 +212,8 @@ First release.
 - Docker image and Compose setup with a scheduler service; SQLite by default, PostgreSQL supported.
 - Sample data (`SEED_DEMO_DATA=true` or `php artisan db:seed`).
 
-[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.6.0...v0.7.0
