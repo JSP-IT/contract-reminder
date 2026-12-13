@@ -17,6 +17,7 @@ use App\Http\Controllers\DeadlineController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PartnerController;
 use App\Http\Controllers\SuiteBarController;
+use App\Http\Controllers\TrackedDocumentController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/locale/{locale}', LocaleController::class)->name('locale')->whereIn('locale', ['fi', 'en']);
@@ -56,6 +57,11 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
     });
     // A deadline as a task in another suite app (SUITE_TASK_URLS); answers 404 while that is off.
     Route::post('/contracts/{contract}/tasks', [ContractTaskController::class, 'store'])->name('contracts.tasks.store')->middleware('throttle:30,1');
+    // A document the contract requires, added to the suite app that tracks expiry (SUITE_DOCUMENTS_URL); answers 404
+    // while that is off. Removing only takes the link off the contract.
+    Route::post('/contracts/{contract}/tracked-documents', [TrackedDocumentController::class, 'store'])->name('contracts.tracked-documents.store')->middleware('throttle:30,1');
+    Route::delete('/contracts/{contract}/tracked-documents/{trackedDocument}', [TrackedDocumentController::class, 'destroy'])
+        ->name('contracts.tracked-documents.destroy')->scopeBindings();
 
     Route::get('/deadlines', DeadlineController::class)->name('deadlines');
     Route::get('/calendar', CalendarController::class)->name('calendar');

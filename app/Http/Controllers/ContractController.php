@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Documents\SuiteDocuments;
 use App\Enums\ContractStatus;
 use App\Enums\RenewalType;
 use App\Http\Requests\ContractRequest;
@@ -81,20 +82,23 @@ class ContractController extends Controller
     /**
      * The contract's page. With SUITE_TASK_URLS, the status of its deadlines' tasks in other suite apps is brought up
      * to date first (see App\Tasks\SuiteTasks), and `task=<type>:<date>` opens "Send as a task" for that deadline with
-     * the targets of the other apps.
+     * the targets of the other apps. With SUITE_DOCUMENTS_URL, the status of the documents it requires is brought up to
+     * date the same way (see App\Documents\SuiteDocuments), and `document=add` opens "Add a document".
      */
-    public function show(Request $request, Contract $contract, ReminderSender $sender, SuiteTasks $tasks): View
+    public function show(Request $request, Contract $contract, ReminderSender $sender, SuiteTasks $tasks, SuiteDocuments $documents): View
     {
         Gate::authorize('view', $contract);
         $cleared = $tasks->refresh($request, $contract);
         if ($cleared !== []) {
             $contract->refresh();
         }
-        $contract->load(['partner', 'category', 'owner', 'creator', 'documents', 'deadlineTasks.sender']);
+        $documents->refresh($request, $contract);
+        $contract->load(['partner', 'category', 'owner', 'creator', 'documents', 'deadlineTasks.sender', 'trackedDocuments.adder']);
 
         $user = $request->user();
         $canSend = $user instanceof User && SuiteTasks::allowed($user, $contract);
         $sending = $canSend ? SuiteTasks::find($contract, $request->query('task')) : null;
+        $canAddDocuments = $user instanceof User && SuiteDocuments::allowed($user, $contract);
 
         return view('contracts.show', [
             'contract' => $contract,
@@ -108,6 +112,8 @@ class ContractController extends Controller
             'taskGone' => $canSend && $request->query->has('task') && $sending === null,
             'targets' => $sending !== null ? $tasks->targets($request) : null,
             'cleared' => $cleared,
+            'canAddDocuments' => $canAddDocuments,
+            'documentTargets' => $canAddDocuments && $request->query('document') === 'add' ? $documents->targets($request) : null,
         ]);
     }
 

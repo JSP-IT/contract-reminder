@@ -151,6 +151,12 @@ class Contract extends Model
         return $this->hasMany(DeadlineTask::class);
     }
 
+    /** @return HasMany<TrackedDocument, $this> The documents the contract requires, tracked in another suite app. */
+    public function trackedDocuments(): HasMany
+    {
+        return $this->hasMany(TrackedDocument::class);
+    }
+
     public function terms(): ContractTerms
     {
         return new ContractTerms(

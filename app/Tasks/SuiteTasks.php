@@ -180,7 +180,7 @@ final class SuiteTasks
 
         $body = self::body($contract, $deadline, $target);
         try {
-            $response = $this->request(Http::withOptions([]), $token, $locale)
+            $response = self::request(Http::withOptions([]), $token, $locale)
                 ->withHeaders(['Idempotency-Key' => self::idempotencyKey($contract, $deadline, $app)])
                 ->post($base.self::TASKS_PATH, $body);
         } catch (Throwable $e) {
@@ -265,7 +265,7 @@ final class SuiteTasks
             $requests = [];
             foreach ($batches as $i => $batch) {
                 $ids = $batch['rows']->pluck('task_id')->unique()->implode(',');
-                $requests[] = $this->request($pool->as('batch-'.$i), $token, $locale)->get($batch['url'].self::TASKS_PATH, ['ids' => $ids]);
+                $requests[] = self::request($pool->as('batch-'.$i), $token, $locale)->get($batch['url'].self::TASKS_PATH, ['ids' => $ids]);
             }
 
             return $requests;
@@ -337,7 +337,7 @@ final class SuiteTasks
         $responses = Http::pool(function (Pool $pool) use ($urls, $token, $locale): array {
             $requests = [];
             foreach ($urls as $i => $url) {
-                $requests[] = $this->request($pool->as('url-'.$i), $token, $locale)->get($url.self::TARGETS_PATH);
+                $requests[] = self::request($pool->as('url-'.$i), $token, $locale)->get($url.self::TARGETS_PATH);
             }
 
             return $requests;
@@ -622,7 +622,7 @@ final class SuiteTasks
     }
 
     /** Text of at most $max characters as plain text on one line, or null when it is not such text. */
-    private static function plain(mixed $value, int $max): ?string
+    public static function plain(mixed $value, int $max): ?string
     {
         if (! is_string($value) || ! mb_check_encoding($value, 'UTF-8') || mb_strlen($value) > $max) {
             return null;
@@ -637,7 +637,11 @@ final class SuiteTasks
         return mb_strlen($text) <= $max ? $text : rtrim(mb_substr($text, 0, $max - 1)).'…';
     }
 
-    private function request(PendingRequest $request, string $token, string $locale): PendingRequest
+    /**
+     * A call to another suite app with the person's token: JSON, in their language, 5 seconds at most, without following
+     * redirects. Also used for the document endpoints (see App\Documents\SuiteDocuments).
+     */
+    public static function request(PendingRequest $request, string $token, string $locale): PendingRequest
     {
         return $request->withToken($token)->acceptJson()->withHeaders(['Accept-Language' => $locale])
             ->timeout(self::TIMEOUT)->connectTimeout(self::TIMEOUT)->withoutRedirecting();

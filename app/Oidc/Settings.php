@@ -94,6 +94,21 @@ final class Settings
         return self::enabled() && self::taskUrls() !== [];
     }
 
+    /**
+     * Internal base URL of the suite app that tracks documents' expiry (SUITE_DOCUMENTS_URL, normally Document Expiry
+     * Tracker), without a trailing slash, or an empty string.
+     */
+    public static function documentsUrl(): string
+    {
+        return (string) config('oidc.documents_url');
+    }
+
+    /** Documents that a contract requires can be added to another app: SUITE_DOCUMENTS_URL is set and single sign-on is on. */
+    public static function documentsEnabled(): bool
+    {
+        return self::enabled() && self::documentsUrl() !== '';
+    }
+
     /** The application's public base URL (APP_URL) without a trailing slash. */
     public static function baseUrl(): string
     {
@@ -168,6 +183,12 @@ final class Settings
                 $problems[] = 'SUITE_TASK_URLS must be addresses that start with https:// or http://, separated by commas.';
                 break;
             }
+        }
+        $documents = self::documentsUrl();
+        if (str_contains($documents, ',')) {
+            $problems[] = 'SUITE_DOCUMENTS_URL takes the address of one app.';
+        } elseif ($documents !== '' && ! self::isHttpUrl($documents)) {
+            $problems[] = 'SUITE_DOCUMENTS_URL must start with https:// or http://.';
         }
 
         return $problems;

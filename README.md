@@ -16,7 +16,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.9.0.** A contract's deadlines can be sent as tasks to Business Checklists or Employee Onboarding in the JSP-IT Business Suite, with their status shown back. See the [changelog](CHANGELOG.md).
+> **Status: v0.10.0.** The insurance certificates, licences and permits that a contract requires can be added to Document Expiry Tracker in the JSP-IT Business Suite, with their expiry status shown back on the contract. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -70,7 +70,8 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 - **Single sign-on** (optional) with Keycloak, Microsoft Entra ID or any other OpenID Connect provider, and a summary,
   the day's deadlines, an agenda, removable demo data, contract drafts from accepted quotations, partners shared
   with Quotation Calculator's customers, deadlines sent as tasks to Business Checklists or Employee Onboarding with
-  their status shown back, deadline reminders in the suite's bell, the suite's notification count and
+  their status shown back, documents the contract requires tracked in Document Expiry Tracker with their expiry
+  status shown back, deadline reminders in the suite's bell, the suite's notification count and
   administrators' messages in the header, and moving all data to another installation for the
   [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Finnish and English** user interface and emails; each user chooses their language.
@@ -123,7 +124,7 @@ Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the applic
 terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.9.0`, or `0.9` for the latest 0.9 release).
+`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.10.0`, or `0.10` for the latest 0.10 release).
 
 ### Sample data
 
@@ -152,12 +153,12 @@ an administrator can instead add marked demo data next to real data and remove i
 Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
 server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
 
-1. Download `contract-reminder-v0.9.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+1. Download `contract-reminder-v0.10.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
    and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
 2. Extract it and prepare the application:
 
    ```bash
-   cd contract-reminder-v0.9.0
+   cd contract-reminder-v0.10.0
    cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
    php artisan key:generate
    touch database/database.sqlite
@@ -304,6 +305,7 @@ All settings are environment variables (or `.env` lines). The most important one
 | `SUITE_INTERNAL_URL` | *(none)* | Address of the suite dashboard for calls from this server, for example `http://portal:8080` inside the suite's Compose network. Empty uses `SUITE_URL`. |
 | `SUITE_DIRECTORY_URL` | *(none)* | Internal address of the suite app whose customers the new partner form searches, normally Quotation Calculator (for example `http://quotation-calculator:8080`). Needs single sign-on. See [Partners from other apps](#partners-from-other-apps). |
 | `SUITE_TASK_URLS` | *(none)* | Internal addresses of the suite apps that take tasks, normally Business Checklists and Employee Onboarding, separated by commas (for example `http://checklists:3000,http://onboarding:8080`). Needs single sign-on. See [Deadlines as tasks in other apps](#deadlines-as-tasks-in-other-apps). |
+| `SUITE_DOCUMENTS_URL` | *(none)* | Internal address of the suite app that tracks documents' expiry, normally Document Expiry Tracker (for example `http://documents:8080`). Needs single sign-on. See [Documents in Document Expiry Tracker](#documents-in-document-expiry-tracker). |
 
 Organisation name, default reminder days and the reminder switch are changed in **Settings**.
 
@@ -389,7 +391,8 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   with a `ref`, the email address, the name, whether they are active and their `prefs`: `locale` and
   `emailReminders`) and `data` with `settings` (`organizationName`, `defaultReminderDays`, `emailRemindersEnabled`,
   `lastReminderRunAt`) and the lists `categories`, `partners`, `contracts`, `contractDocuments`,
-  `reminderDeliveries` and `deadlineTasks` (deadlines sent as tasks to other suite apps). Records keep their ids and refer to each other by id (`partnerId`, `categoryId`,
+  `reminderDeliveries`, `deadlineTasks` (deadlines sent as tasks to other suite apps) and `trackedDocuments`
+  (documents added to Document Expiry Tracker, with their `idempotencyKey`). Records keep their ids and refer to each other by id (`partnerId`, `categoryId`,
   `contractId`) and to people by ref (`owner`, `createdBy`, `user`); the field names are the columns in camelCase,
   times are UTC (RFC 3339), dates `YYYY-MM-DD` and amounts decimal strings. The deadlines calculated from a
   contract's terms are left out and calculated again on import. Demo data, passwords, sessions and single sign-on
@@ -399,7 +402,7 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   document into an empty app in one transaction: the demo data is removed first, people are matched by email
   address or created without a password with the `viewer` role, the settings are replaced, links to other suite
   apps in document references, in the source links of drafts and partners (`sourceApp`, `sourceTitle`,
-  `sourceUrl`) and in the links of tasks (`taskUrl`) are rewritten, and the ids are kept. It answers 409 when the app has data of its
+  `sourceUrl`) and in the links of tasks (`taskUrl`) and tracked documents (`url`) are rewritten, and the ids are kept. It answers 409 when the app has data of its
   own and 400 for another format or an invalid document, and changes nothing then. Nothing is sent, and the
   imported reminder history keeps sent reminders from being sent again. The import accepts up to 64 MB; without the
   Docker image, allow that for `/api/suite/import` in PHP (`post_max_size`) and the web server.
@@ -503,6 +506,32 @@ cannot be sent: the notice deadline before it is the one to act on.
 - A confidential contract warns that everyone who can see the task in the other app sees the contract's title.
 - Without `SUITE_TASK_URLS` or single sign-on, nothing is shown and Contract Reminder works on its own as before.
 
+### Documents in Document Expiry Tracker
+
+With `SUITE_DOCUMENTS_URL` set to the internal address of Document Expiry Tracker, a contract's page has **Documents
+to keep valid**: the insurance certificates, licences and permits that the contract requires, tracked in Document
+Expiry Tracker. People who may change the contract see **Add a document to Document Expiry Tracker**. The form asks
+that app's `GET /api/suite/documents/targets` for its categories; **Add document** calls its
+`POST /api/suite/documents` with the document's name, category, number, holder (the partner by default) and expiry
+date.
+The document gets the contract's owner as the responsible person (the sender when there is no active owner) and a
+link back to the contract, and Document Expiry Tracker reminds about its expiry as about any other document.
+
+- The contract lists each document with a link to it and its status there: valid, expires soon, expired, does not
+  expire or archived, with the expiry date and the latest renewal. The status is asked with
+  `GET /api/suite/documents?ids=` when someone who may change the contract opens its page, at most once a minute for
+  each document. A document whose expiry date has passed since it was last asked is shown as expired. **Remove**
+  takes a document off the contract; it stays in Document Expiry Tracker.
+- Sending the form again gives the same document: the form carries a random key, and the request has the
+  `Idempotency-Key` `contract-reminder:document:<contract>:<key>`.
+- The calls work as for tasks: from the server with the signed-in person's own access token, 5 seconds at most,
+  without following redirects. When the app is down, does not accept the person or the details, or the category is
+  gone, the form says so and keeps what was typed; after a password sign-in it asks to sign in with single sign-on.
+  The answers are checked and shown as plain text.
+- A confidential contract warns that everyone who can see the document in Document Expiry Tracker sees the
+  contract's title.
+- Without `SUITE_DOCUMENTS_URL` or single sign-on, nothing is shown and Contract Reminder works on its own as before.
+
 ## Architecture
 
 - **Laravel 13** (PHP 8.4+) with **Blade** templates and **Tailwind CSS 4** built by Vite. A few lines of plain
@@ -524,6 +553,7 @@ app/
   Oidc/             single sign-on (OpenID Connect) and the JSP-IT Business Suite summary
   Directory/        search in another suite app's directory for the partner form
   Tasks/            deadlines as tasks in other suite apps, and their status
+  Documents/        documents the contracts require, tracked in Document Expiry Tracker
   Demo/             demo data of the JSP-IT Business Suite
   Transfer/         export to and import from another JSP-IT Business Suite installation
   Models/ Enums/ Support/ (formatting, CSV, search)

@@ -49,6 +49,10 @@ return [
     // Works with single sign-on only; empty hides "Send as a task".
     'task_urls' => trim((string) env('SUITE_TASK_URLS', '')),
 
+    // Internal address of the suite app that tracks documents' expiry (GET and POST /api/suite/documents), normally
+    // Document Expiry Tracker, e.g. http://documents:8080. Works with single sign-on only; empty hides "Add a document".
+    'documents_url' => rtrim(trim((string) env('SUITE_DOCUMENTS_URL', '')), '/'),
+
     // Seconds that the provider's discovery document and signing keys are cached.
     'cache_seconds' => 300,
 ];

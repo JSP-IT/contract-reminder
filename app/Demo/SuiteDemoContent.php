@@ -13,6 +13,7 @@ use App\Models\Contract;
 use App\Models\DeadlineTask;
 use App\Models\Partner;
 use App\Models\ReminderDelivery;
+use App\Models\TrackedDocument;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 
@@ -26,7 +27,8 @@ use Carbon\CarbonImmutable;
  *  - within 7 and 30 days: notice deadlines, renewal decisions and contract ends;
  *  - later: the rest, and history: an ended and an archived contract and reminders sent earlier;
  *  - two contracts added earlier today, one of them by the caller;
- *  - a draft that the caller made from an accepted quotation in Quotation Calculator today, waiting to be activated;
+ *  - a draft that the caller made from an accepted quotation in Quotation Calculator today, waiting to be activated,
+ *    with the liability insurance certificate it requires added to Document Expiry Tracker;
  *  - the notice deadline of the office lease, sent as a task to Business Checklists yesterday.
  */
 final class SuiteDemoContent
@@ -249,7 +251,7 @@ final class SuiteDemoContent
         // customer of the quotation is the partner. The quotation is in the example data of Quotation Calculator, whose
         // address this app does not know, so the source has no link.
         $housing = $this->partner($this->t('Asunto Oy Koivurinne', 'Koivurinne Housing Company'), 'Anna Laine', 'anna.laine@example.com', $this->t('Koivurinteentie 4, 02100 Espoo', 'Koivurinteentie 4, 02100 Espoo, Finland'));
-        $this->contract($me, [
+        $renovation = $this->contract($me, [
             'title' => $this->t('Kerhohuoneen remontti', 'Club room renovation'), 'partner_id' => $housing->id,
             'status' => ContractStatus::Draft, 'renewal_type' => RenewalType::Fixed,
             'start_date' => $today->addDays(14), 'end_date' => $today->addDays(42),
@@ -258,6 +260,18 @@ final class SuiteDemoContent
             'source_app' => 'quotation-calculator',
             'source_title' => $this->t('Kerhohuoneen remontti', 'Club room renovation'),
         ]);
+
+        // The housing company asks for the caller's liability insurance certificate before the work starts, so it was
+        // added to Document Expiry Tracker from the draft; it expires in two weeks. The document is in that app's
+        // example data, whose address this app does not know, so it has no link and is never asked about.
+        $added = $this->stored($now->subMinutes(5)->max($today));
+        $certificate = new TrackedDocument;
+        $certificate->forceFill([
+            'contract_id' => $renovation->id, 'app' => 'document-expiry-tracker', 'document_id' => 'document-demo-1',
+            'title' => $this->t('Vastuuvakuutustodistus', 'Liability insurance certificate'), 'url' => null,
+            'status' => TrackedDocument::EXPIRING, 'expiry_on' => $today->addDays(14), 'renewed_on' => null,
+            'added_by' => $me->id, 'added_at' => $added, 'demo' => true, 'created_at' => $added, 'updated_at' => $added,
+        ])->save();
 
         // The notice deadline of the lease was sent as a task to Business Checklists yesterday and is not done yet. The
         // checklist is not in that app's example data and this app does not know its address, so the task has no link
