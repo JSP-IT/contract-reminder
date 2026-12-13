@@ -15,6 +15,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeadlineController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PartnerController;
+use App\Http\Controllers\SuiteBarController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/locale/{locale}', LocaleController::class)->name('locale')->whereIn('locale', ['fi', 'en']);
@@ -24,6 +25,11 @@ Route::middleware('throttle:30,1')->group(function () {
     Route::get('/auth/oidc/login', [OidcController::class, 'login'])->name('oidc.login');
     Route::get('/auth/oidc/callback', [OidcController::class, 'callback'])->name('oidc.callback');
 });
+
+// The suite bar for the page's script (see App\Suite\SuiteBar). Signed out, both answer 204 instead of a redirect.
+Route::get('/suite-bar', [SuiteBarController::class, 'show'])->name('suite-bar');
+Route::post('/suite-bar/messages/{id}/dismiss', [SuiteBarController::class, 'dismiss'])->name('suite-bar.dismiss')
+    ->where('id', '[1-9][0-9]{0,17}')->middleware('throttle:30,1');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');

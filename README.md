@@ -16,7 +16,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.7.0.** New partners from another JSP-IT Business Suite app's customers, and the partners for other suite apps. See the [changelog](CHANGELOG.md).
+> **Status: v0.8.0.** Deadline reminders in the JSP-IT Business Suite bell, and the suite's bell and administrators' messages in the header. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -69,7 +69,8 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 - **Users and roles**: viewer, editor and administrator. Categories, users and settings are managed in the browser.
 - **Single sign-on** (optional) with Keycloak, Microsoft Entra ID or any other OpenID Connect provider, and a summary,
   the day's deadlines, an agenda, removable demo data, contract drafts from accepted quotations, partners shared
-  with Quotation Calculator's customers and moving all data to another installation for the
+  with Quotation Calculator's customers, deadline reminders in the suite's bell, the suite's notification count and
+  administrators' messages in the header, and moving all data to another installation for the
   [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Finnish and English** user interface and emails; each user chooses their language.
 - **Dark theme**: follows the device's light or dark setting. Printed pages and emails stay light.
@@ -121,7 +122,7 @@ Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the applic
 terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.7.0`, or `0.7` for the latest 0.7 release).
+`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.8.0`, or `0.8` for the latest 0.8 release).
 
 ### Sample data
 
@@ -150,12 +151,12 @@ an administrator can instead add marked demo data next to real data and remove i
 Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
 server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
 
-1. Download `contract-reminder-v0.7.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+1. Download `contract-reminder-v0.8.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
    and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
 2. Extract it and prepare the application:
 
    ```bash
-   cd contract-reminder-v0.7.0
+   cd contract-reminder-v0.8.0
    cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
    php artisan key:generate
    touch database/database.sqlite
@@ -298,7 +299,8 @@ All settings are environment variables (or `.env` lines). The most important one
 | `OIDC_CLIENT_SECRET` | *(none)* | The client secret (or `OIDC_CLIENT_SECRET_FILE` with the path of a file that holds it). |
 | `OIDC_PROVIDER_NAME` | *(none)* | Name on the sign-in button, for example `JSP-IT Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, first-run setup and user and password management when single sign-on is on. |
-| `SUITE_URL` | *(none)* | Address of the JSP-IT Business Suite dashboard, linked from the header. |
+| `SUITE_URL` | *(none)* | Address of the JSP-IT Business Suite dashboard, linked from the header. With single sign-on it also turns on the [suite bar](#notifications-and-messages-in-the-suite). |
+| `SUITE_INTERNAL_URL` | *(none)* | Address of the suite dashboard for calls from this server, for example `http://portal:8080` inside the suite's Compose network. Empty uses `SUITE_URL`. |
 | `SUITE_DIRECTORY_URL` | *(none)* | Internal address of the suite app whose customers the new partner form searches, normally Quotation Calculator (for example `http://quotation-calculator:8080`). Needs single sign-on. See [Partners from other apps](#partners-from-other-apps). |
 
 Organisation name, default reminder days and the reminder switch are changed in **Settings**.
@@ -423,6 +425,34 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   case-insensitively; `limit` defaults to 20. Missing details are empty strings, `url` is the partner's page and
   `name` is the application's name in the language of `Accept-Language`. Notes and websites are not shared. An
   invalid `q` or `limit` gives 400 `{"error": "validation", "message": …}`.
+- **Suite notifications.** `GET /api/suite/notifications?since=<RFC 3339 time>` (any role, with the same tokens)
+  gives the person's deadline reminders for the suite dashboard's bell: see
+  [Notifications and messages in the suite](#notifications-and-messages-in-the-suite).
+
+### Notifications and messages in the suite
+
+With single sign-on and `SUITE_URL`, the header gets the suite's bell next to the link back to the dashboard, with the
+number of the person's unread notifications from all the suite's apps, and the suite administrators' messages appear
+as banners under the header. The bell leads to the dashboard's notification panel.
+
+- **Contract Reminder's notifications** are its deadline reminders: the same notice deadline, renewal decision,
+  contract end and review date reminders that the reminder emails send, on the same reminder days (the contract's own
+  or the default ones), to the same people: the contract's owner, and the administrators for a contract without an
+  active owner or other addresses. They do not depend on email: a reminder is in the bell from the start of the day
+  its reminder step is reached, whether the email was sent, failed, or email reminders are off. Each deadline is one
+  notification (`reminder:<contract>:<kind>:<date>`) that becomes unread again at each later reminder step; a deadline
+  that has passed while it still needs attention (a contract that has ended but is not marked ended, a missed notice
+  deadline, a passed review date) gets one more (`…:passed`). A contract without reminder days has none. The kinds
+  are `notice_reminder`, `decision_reminder`, `expiry_reminder` and `review_reminder`, so each can be turned off in the
+  dashboard. `since` defaults to 30 days back; an invalid value gives 400 `{"error": "validation", "message": …}`.
+- **The bar** is loaded by the page's script after the page has appeared: `GET /suite-bar` asks the dashboard
+  (`SUITE_INTERNAL_URL`, or `SUITE_URL`) from the server with the person's own access token, at most 3 seconds, and
+  keeps the answer for a minute; the page asks again every five minutes while it is open. **Dismiss** on a banner
+  (`POST /suite-bar/messages/<id>/dismiss`, with the page's CSRF token) dismisses the message in every app of the suite.
+- Nothing appears without single sign-on, after a password sign-in, or when the dashboard is down, slow or answers
+  something unexpected: the link back to the dashboard stays as before and the page works as usual. The dashboard's
+  answer is checked (types, lengths, http or https links, the panel's address under `SUITE_URL`) and its texts are
+  shown as plain text.
 
 ### Partners from other apps
 
@@ -444,7 +474,7 @@ changes in either app stay in that app.
 ## Architecture
 
 - **Laravel 13** (PHP 8.4+) with **Blade** templates and **Tailwind CSS 4** built by Vite. A few lines of plain
-  JavaScript for confirmations and showing form fields; every page works without it.
+  JavaScript for confirmations, showing form fields and the suite bar; every page works without it.
 - **SQLite** by default; **PostgreSQL** supported and tested in CI.
 - `app/Deadlines`: the deadline rules (`DeadlineCalculator`, `ContractSchedule`, `ReminderPlanner`). Plain PHP
   without database access, covered by unit tests.

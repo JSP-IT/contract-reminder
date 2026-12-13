@@ -59,6 +59,28 @@ return [
             'key' => 'Saa olla 1–80 kirjainta, numeroa tai merkkejä _ . : -',
         ],
     ],
+    'notifications' => [
+        'since' => 'since pitää olla päivämäärä ja kellonaika (RFC 3339), esimerkiksi 2026-11-12T08:00:00Z.',
+        'kinds' => [
+            'notice_reminder' => 'Irtisanomisen määräaikojen muistutukset',
+            'decision_reminder' => 'Uusimispäätösten muistutukset',
+            'expiry_reminder' => 'Sopimusten päättymisen muistutukset',
+            'review_reminder' => 'Tarkistuspäivien muistutukset',
+        ],
+        'due' => [
+            'notice' => 'Irtisanomisen määräaika :date: :title',
+            'decision' => 'Uusimispäätöksen määräaika :date: :title',
+            'expiry' => 'Sopimus päättyy :date: :title',
+            'review' => 'Tarkistuspäivä :date: :title',
+        ],
+        'passed' => [
+            'notice' => 'Irtisanomisen määräaika umpeutui :date: :title',
+            'decision' => 'Uusimispäätöksen määräaika umpeutui :date: :title',
+            'expiry' => 'Sopimus päättyi :date, mutta sitä ei ole merkitty päättyneeksi: :title',
+            'review' => 'Tarkistuspäivä oli :date: :title',
+        ],
+        'no_owner' => 'Ei aktiivista vastuuhenkilöä: saat muistutuksen ylläpitäjänä',
+    ],
     'directory' => [
         'forbidden' => 'Sinulla ei ole pääsyä Sopimusmuistuttajaan. Kysy ylläpitäjältä.',
         'q' => 'q saa olla enintään :max merkkiä.',

@@ -35,6 +35,11 @@ return [
     // Address of the JSP-IT Business Suite dashboard, linked from the header. Empty hides the link.
     'suite_url' => rtrim(trim((string) env('SUITE_URL', '')), '/'),
 
+    // Address of the suite dashboard for calls from this server, e.g. http://portal:8080 inside the suite's Compose
+    // network: the suite bar asks it for the person's unread notifications and the administrators' messages. Empty uses
+    // SUITE_URL.
+    'suite_internal_url' => rtrim(trim((string) env('SUITE_INTERNAL_URL', '')), '/'),
+
     // Internal address of the suite app whose directory the new-partner form searches, normally Quotation Calculator,
     // e.g. http://quotes:8080. Works with single sign-on only; empty hides the search.
     'directory_url' => rtrim(trim((string) env('SUITE_DIRECTORY_URL', '')), '/'),
