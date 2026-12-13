@@ -139,7 +139,7 @@ class SuiteCashflowTest extends TestCase
             'title' => 'Renovation', 'start_date' => '2026-04-01', 'value_direction' => 'income',
             'value_amount' => '48000.00', 'value_currency' => 'EUR', 'value_period' => 'one_time', 'value_vat_rate' => '0',
         ]);
-        // Left out: a one-time value before the range, no value, no value period, a zero value, another currency and a draft.
+        // Left out: a one-time value before the range, no value, no value period, a zero value, another currency and a draft not made from another app.
         Contract::factory()->fixedUntil('2026-06-30')->create(['start_date' => '2025-12-31', 'value_amount' => '500.00', 'value_currency' => 'EUR', 'value_period' => 'one_time']);
         Contract::factory()->fixedUntil('2026-12-31')->create(['start_date' => '2025-01-01']);
         Contract::factory()->fixedUntil('2026-12-31')->create(['start_date' => '2025-01-01', 'value_amount' => '100.00', 'value_currency' => 'EUR']);
@@ -325,12 +325,63 @@ class SuiteCashflowTest extends TestCase
 
         $items = collect($this->cashflow($token, ['from' => '2026-03-10', 'to' => '2027-03-09'], 'en')->assertOk()->json('items'));
 
-        $income = $items->where('direction', 'in');
-        $this->assertSame(['Property maintenance agreement'], $income->pluck('title')->unique()->values()->all());
+        $income = $items->where('direction', 'in')->where('title', 'Property maintenance agreement');
         $this->assertSame(['2026-06-01', '2026-09-01', '2026-12-01', '2027-03-01'], $income->pluck('date')->values()->all());
         $this->assertSame(['1819.75', '369.75', 'Koivurinne Housing Company'], [$income->first()['amount'], $income->first()['vat'], $income->first()['counterparty']]);
         $this->assertGreaterThan(50, $items->where('direction', 'out')->count());
         $this->assertNull($items->firstWhere('title', 'Phone and mobile subscriptions')['vat'], 'The VAT of one contract is not known.');
-        $this->assertNull($items->firstWhere('title', 'Club room renovation'), 'A draft brings nothing.');
+
+        // The draft made from an accepted quotation in Quotation Calculator: the only other income, as a draft.
+        $this->assertSame(['Club room renovation', 'Property maintenance agreement'], $items->where('direction', 'in')->pluck('title')->unique()->sort()->values()->all());
+        $draft = $items->firstWhere('title', 'Club room renovation');
+        $this->assertSame(['2026-03-24', '7460.00', null, 'draft', 'Koivurinne Housing Company'], [$draft['date'], $draft['amount'], $draft['vat'], $draft['status'], $draft['counterparty']]);
+    }
+
+    public function test_a_draft_made_from_another_app_is_included_as_a_draft_and_keeps_its_ids_when_activated(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        $editor = $this->editor(['email' => 'editor@example.com', 'oidc_subject' => 'sub-e']);
+        $token = $this->token('editor', 'sub-e', 'editor@example.com');
+        $range = ['from' => '2026-03-01', 'to' => '2026-08-31'];
+
+        // Made through the contract draft endpoint, as Quotation Calculator does for an accepted quotation.
+        $body = [
+            'title' => 'Stairwell painting', 'partner' => ['name' => 'Example Housing Company'],
+            'startDate' => '2026-04-01', 'endDate' => '2026-06-30',
+            'value' => ['amount' => '900.00', 'currency' => 'EUR', 'period' => 'monthly'],
+            'source' => ['app' => 'quotation-calculator', 'title' => 'Q-2026-0042 Stairwell painting', 'url' => 'https://quotes.example.com/quotes/42'],
+        ];
+        $this->postJson('/api/suite/contract-drafts', $body, ['Authorization' => 'Bearer '.$token, 'Idempotency-Key' => 'quote-42'])->assertCreated();
+        $made = Contract::query()->where('title', 'Stairwell painting')->firstOrFail();
+        // Left out: a draft whose app is not known, and an archived draft.
+        $this->monthly()->fixedUntil('2026-12-31')->create(['start_date' => '2026-03-01', 'status' => 'draft']);
+        $this->monthly()->fixedUntil('2026-12-31')->create(['start_date' => '2026-03-01', 'status' => 'draft', 'source_app' => 'quotation-calculator', 'archived_at' => '2026-03-05 12:00:00']);
+        // A draft without an end date pays on to the end of the range.
+        $open = $this->monthly()->create(['renewal_type' => RenewalType::Indefinite, 'start_date' => '2026-07-15', 'end_date' => null, 'status' => 'draft', 'source_app' => 'quotation-calculator']);
+
+        $draft = $this->cashflow($token, $range, 'en');
+        $items = $this->items($draft);
+        $this->assertSame(['contract:'.$made->id.':2026-04-01', 'contract:'.$made->id.':2026-05-01', 'contract:'.$made->id.':2026-06-01', 'contract:'.$open->id.':2026-07-15', 'contract:'.$open->id.':2026-08-15'], array_keys($items));
+        $this->assertSame([
+            'id' => 'contract:'.$made->id.':2026-05-01',
+            'source' => 'contract:'.$made->id,
+            'direction' => 'in',
+            'date' => '2026-05-01',
+            'amount' => '900.00',
+            'vat' => null,
+            'title' => 'Stairwell painting',
+            'counterparty' => 'Example Housing Company',
+            'status' => 'draft',
+            'probability' => null,
+            'url' => FakeOidcProvider::BASE_URL.'/contracts/'.$made->id,
+        ], $items['contract:'.$made->id.':2026-05-01']);
+        $this->assertSame(['draft'], collect($items)->pluck('status')->unique()->values()->all());
+
+        // Activated: the same payments with the same ids, now in force.
+        $this->actingAs($editor)->post(route('contracts.activate', $made))->assertRedirect();
+        $activated = $this->items($this->cashflow($token, $range, 'en'));
+        $this->assertSame(array_keys($items), array_keys($activated));
+        $this->assertSame('ending', $activated['contract:'.$made->id.':2026-05-01']['status'], 'It ends inside the range.');
+        $this->assertSame(array_diff_key($items['contract:'.$made->id.':2026-05-01'], ['status' => 0]), array_diff_key($activated['contract:'.$made->id.':2026-05-01'], ['status' => 0]));
     }
 }

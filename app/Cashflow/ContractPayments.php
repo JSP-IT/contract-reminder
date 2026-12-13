@@ -21,8 +21,10 @@ use Carbon\CarbonImmutable;
  *   indefinite one. An automatically renewing or indefinite contract without notice runs on. An archived contract stops
  *   on the day it was archived, if that is earlier. An ended contract stops at its last day; one whose last day is not
  *   known (it renewed automatically or was indefinite) has no payments unless it was archived.
- * - Drafts bring nothing: their terms have not been checked yet, and the record they came from (such as an accepted
- *   quotation) is in the cash flow of its own app.
+ * - A draft made from another suite app (POST /api/suite/contract-drafts with a `source`) pays like a contract with
+ *   its dates and value, so that the income of, say, an accepted quotation stays in the cash flow while the draft waits
+ *   to be activated: the app it came from leaves its own record out once the draft has been made. Other drafts, and an
+ *   archived draft, bring nothing: nothing says which app's record they stand for.
  * - The value is without VAT. With a VAT rate the payment is the value with the VAT added; without one, the value
  *   itself, with the VAT not known.
  */
@@ -70,7 +72,7 @@ final class ContractPayments
      */
     public function lastDay(Contract $contract): CarbonImmutable|false|null
     {
-        if ($contract->isDraft()) {
+        if ($contract->isDraft() && ($contract->source_app === null || $contract->isArchived())) {
             return false;
         }
         $last = match ($contract->renewal_type) {

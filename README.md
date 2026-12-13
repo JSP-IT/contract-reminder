@@ -449,9 +449,13 @@ linked back to the contracts. Contract Reminder needs no setting for this: Cashf
 `GET /api/suite/cashflow?from=YYYY-MM-DD&to=YYYY-MM-DD` with the person's own access token, so they see the contracts
 that their role and the confidentiality rules let them see here, and Contract Reminder works on its own as before.
 
-- **Which contracts**: those with a value, a value period and the organisation's currency (`APP_CURRENCY`), and not
-  drafts (their terms have not been checked yet, and the quotation a draft came from is in Quotation Calculator's
-  cash flow). A value in another currency is left out, as it cannot be converted here.
+- **Which contracts**: those with a value, a value period and the organisation's currency (`APP_CURRENCY`). A value in
+  another currency is left out, as it cannot be converted here.
+- **Drafts**: a draft made from another suite app (`POST /api/suite/contract-drafts` with a `source`), such as one from
+  an accepted quotation, is included with the status `draft`, so that its income stays in the forecast while it waits
+  to be activated; the app it came from leaves its own record out once the draft has been made, so nothing is counted
+  twice. When the draft is activated, its payments keep the same ids and become `active` (or `ending`). Other drafts,
+  and archived drafts, are left out.
 - **Cost or income**: each contract's value is a **cost** (we pay: a supplier, a lease, a licence) or **income** (we
   are paid: a customer contract), chosen on the contract form. Existing contracts are costs.
 - **When**: the value is paid on the start date and then every month, quarter or year on the same day of the month
@@ -466,8 +470,8 @@ that their role and the confidentiality rules let them see here, and Contract Re
 - **The answer**: `{"contract": 1, "app": "contract-reminder", "currency": "EUR", "items": [...]}`, one item per
   payment: `id` (`contract:<id>:<date>`, or `contract:<id>` for a one-time value; stable), `source`
   (`contract:<id>`), `direction` (`out` for a cost, `in` for income), `date`, `amount` and `vat` (decimal strings,
-  `vat` `null` when not known), `title`, `counterparty` (the partner, or empty), `status` (`active`, `ending` when
-  notice is given or the contract ends inside the range, `ended` for an ended or archived contract), `probability`
+  `vat` `null` when not known), `title`, `counterparty` (the partner, or empty), `status` (`draft`, `active`, `ending`
+  when notice is given or the contract ends inside the range, `ended` for an ended or archived contract), `probability`
   (`null`) and `url` (the contract's page). At most 2,000 items, sorted by date, the nearest kept. `from` and `to` are
   included, and `to` is at most 731 days after `from`; a missing or invalid range answers 400
   `{"error": "invalid_range", "message": …}`.

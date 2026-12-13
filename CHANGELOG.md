@@ -14,8 +14,9 @@ All notable changes to this project are documented in this file. The format is b
   Planner in JSP-IT Business Suite, one item per payment (`contract:<id>:<date>`, stable), with the person's own
   permissions and the confidentiality rules. A value is paid on the start date and then every month, quarter or year
   on the same day; the payments stop at the contract's end (end date, end after notice, archiving), and an
-  automatically renewing or indefinite contract without notice runs to the end of the range. Drafts, values in another
-  currency and contracts without a value period are left out. `to` at most 731 days after `from`, at most 2,000
+  automatically renewing or indefinite contract without notice runs to the end of the range. A draft made from another
+  suite app is included with the status `draft` (the app it came from leaves its own record out), and keeps its ids
+  when activated; other drafts, values in another currency and contracts without a value period are left out. `to` at most 731 days after `from`, at most 2,000
   items; errors follow the JSP-IT interoperability standard (400 `invalid_range`).
 - A contract's value is a **cost** (we pay) or **income** (we are paid), and has an optional **VAT rate**: the value
   is entered without VAT and the cash flow adds the VAT. Both are on the contract form and page, in the CSV export and

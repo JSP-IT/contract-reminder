@@ -8,6 +8,7 @@ use App\Models\Contract;
 use App\Models\User;
 use App\Oidc\Settings;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -60,7 +61,7 @@ class SuiteCashflowController extends SuiteController
 
     /**
      * The contracts the person may see that have a value in the organisation's currency and a value period, and that
-     * have started by the end of the range. Drafts are left out.
+     * have started by the end of the range. Of the drafts, only those made from another suite app are included.
      *
      * @return iterable<Contract>
      */
@@ -68,7 +69,7 @@ class SuiteCashflowController extends SuiteController
     {
         return Contract::query()
             ->visibleTo($user)
-            ->where('status', '!=', ContractStatus::Draft->value)
+            ->where(fn (Builder $query) => $query->where('status', '!=', ContractStatus::Draft->value)->orWhereNotNull('source_app'))
             ->where('value_currency', $currency)
             ->where('value_amount', '>', 0)
             ->whereNotNull('value_period')
@@ -89,6 +90,7 @@ class SuiteCashflowController extends SuiteController
         $payment = ContractPayments::payment((string) $contract->value_amount, $contract->value_vat_rate);
         $last = $payments->lastDay($contract);
         $status = match (true) {
+            $contract->isDraft() => 'draft',
             $contract->status === ContractStatus::Ended || $contract->isArchived() => 'ended',
             $contract->status === ContractStatus::NoticeGiven || ($last instanceof CarbonImmutable && $last->lessThanOrEqualTo($to)) => 'ending',
             default => 'active',

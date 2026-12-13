@@ -263,12 +263,14 @@ final class SuiteDemoContent
 
         // A draft made from an accepted quotation in Quotation Calculator earlier today, waiting to be checked: the
         // customer of the quotation is the partner. The quotation is in the example data of Quotation Calculator, whose
-        // address this app does not know, so the source has no link.
+        // address this app does not know, so the source has no link. Like every draft made from another app, it has no
+        // VAT rate yet, and it is in the cash flow with the status `draft`.
         $renovation = $this->contract($me, [
             'title' => $this->t('Kerhohuoneen remontti', 'Club room renovation'), 'partner_id' => $housing->id,
             'status' => ContractStatus::Draft, 'renewal_type' => RenewalType::Fixed,
             'start_date' => $today->addDays(14), 'end_date' => $today->addDays(42),
             'value_amount' => '7460.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::OneTime, 'value_direction' => ValueDirection::Income,
+            'value_vat_rate' => null,
         ], created: $now->subMinutes(10)->max($today), source: [
             'source_app' => 'quotation-calculator',
             'source_title' => $this->t('Kerhohuoneen remontti', 'Club room renovation'),
