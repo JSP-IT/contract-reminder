@@ -6,6 +6,7 @@ use App\Enums\ContractStatus;
 use App\Enums\NoticeUnit;
 use App\Enums\RenewalType;
 use App\Enums\UserRole;
+use App\Enums\ValueDirection;
 use App\Enums\ValuePeriod;
 use App\Models\Category;
 use App\Models\Contract;
@@ -63,6 +64,7 @@ class DemoDataSeeder extends Seeder
             $printing = $this->partner($t('Tulostinvuokraus Oy', 'Printer Leasing Ltd'), null, 'contracts@example.com');
             $security = $this->partner($t('Turvavahti Oy', 'Safe Watch Ltd'), null, 'info@example.net');
             $telecom = $this->partner($t('Puhelinyhtiö Esimerkki', 'Example Telecom'), null, 'yritys@example.org');
+            $customer = $this->partner($t('Asunto Oy Koivurinne', 'Koivurinne Housing Company'), 'Anna Laine', 'anna.laine@example.com', $t('Koivurinteentie 4, 02100 Espoo', 'Koivurinteentie 4, 02100 Espoo, Finland'));
 
             $lease = $this->contract([
                 'title' => $t('Toimitilan vuokrasopimus', 'Office lease'), 'reference' => 'VS-2021-004',
@@ -115,7 +117,18 @@ class DemoDataSeeder extends Seeder
                 'partner_id' => $insurer->id, 'category_id' => $insurance->id, 'owner_id' => $admin->id,
                 'renewal_type' => RenewalType::Manual, 'start_date' => $today->subYear()->addDays(40),
                 'end_date' => $today->addDays(40), 'notice_period' => 1, 'notice_unit' => NoticeUnit::Months,
-                'value_amount' => '3150.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::Annual,
+                'value_amount' => '3150.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::Annual, 'value_vat_rate' => '0.00',
+            ]);
+
+            // Income: a customer pays for maintenance every quarter.
+            $this->contract([
+                'title' => $t('Kiinteistön huoltosopimus', 'Property maintenance agreement'), 'reference' => 'HS-2025-12',
+                'partner_id' => $customer->id, 'category_id' => $services->id, 'owner_id' => $editor->id,
+                'renewal_type' => RenewalType::Automatic, 'start_date' => $today->subMonths(9)->startOfMonth(),
+                'end_date' => $today->subMonths(9)->startOfMonth()->addYears(2)->subDay(), 'renewal_period_months' => 12,
+                'notice_period' => 3, 'notice_unit' => NoticeUnit::Months,
+                'value_amount' => '1450.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::Quarterly, 'value_direction' => ValueDirection::Income,
+                'notes' => $t('Huolto neljännesvuosittain, laskutus jakson alussa.', 'Maintenance every quarter, invoiced at the start of each quarter.'),
             ]);
 
             $this->contract([
@@ -139,7 +152,7 @@ class DemoDataSeeder extends Seeder
                 'category_id' => $it->id, 'owner_id' => $editor->id, 'renewal_type' => RenewalType::Indefinite,
                 'start_date' => $today->subYears(4), 'notice_period' => 1, 'notice_unit' => NoticeUnit::Months,
                 'review_date' => $today->addDays(12),
-                'value_amount' => '310.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::Monthly,
+                'value_amount' => '310.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::Monthly, 'value_vat_rate' => null,
                 'notes' => $t('Tarkista hinnat ja vertaa tarjouksiin.', 'Check the prices and compare offers.'),
             ]);
 
@@ -199,7 +212,11 @@ class DemoDataSeeder extends Seeder
      */
     private function contract(array $attributes, array $documents = []): Contract
     {
-        $contract = new Contract($attributes + ['status' => ContractStatus::Active]);
+        // A value is without VAT, with Finland's general VAT rate unless the contract says otherwise.
+        $contract = new Contract($attributes + [
+            'status' => ContractStatus::Active,
+            'value_vat_rate' => isset($attributes['value_amount']) ? '25.50' : null,
+        ]);
         $contract->created_by = $attributes['owner_id'] ?? null;
         $contract->save();
         foreach ($documents as [$label, $location]) {

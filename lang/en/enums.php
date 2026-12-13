@@ -45,6 +45,11 @@ return [
     'value_period' => [
         'one_time' => 'one-time',
         'monthly' => 'per month',
+        'quarterly' => 'per quarter',
         'annual' => 'per year',
+    ],
+    'value_direction' => [
+        'cost' => 'Cost: we pay',
+        'income' => 'Income: we are paid',
     ],
 ];

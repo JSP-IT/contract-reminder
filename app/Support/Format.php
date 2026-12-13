@@ -56,6 +56,22 @@ final class Format
         return $formatted === false ? $amount.' '.$currency : $formatted;
     }
 
+    /** A percentage such as a VAT rate: "25,5 %" in Finnish, "25.5%" in English. */
+    public static function percent(?string $rate): string
+    {
+        if ($rate === null) {
+            return '–';
+        }
+        $formatter = new NumberFormatter(self::intlLocale(), NumberFormatter::DECIMAL);
+        $formatter->setAttribute(NumberFormatter::MAX_FRACTION_DIGITS, 2);
+        $number = $formatter->format((float) $rate);
+        if ($number === false) {
+            $number = $rate;
+        }
+
+        return app()->getLocale() === 'fi' ? $number."\u{00A0}%" : $number.'%';
+    }
+
     /** "in 5 days", "today", "3 days ago". */
     public static function daysFrom(int $days): string
     {

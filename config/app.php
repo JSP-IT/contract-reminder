@@ -82,6 +82,10 @@ return [
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 
+    // The organisation's own currency (ISO 4217): the default of a new contract's value, and the currency of the cash
+    // flow that other suite apps read (GET /api/suite/cashflow). Values in other currencies are left out there.
+    'currency' => strtoupper(trim((string) env('APP_CURRENCY', 'EUR'))),
+
     // Reverse proxies whose X-Forwarded-* headers are trusted: a comma-separated list of addresses, or "*" for any
     // proxy (only when the application cannot be reached except through the proxy). Empty trusts none.
     'trusted_proxies' => env('TRUSTED_PROXIES'),

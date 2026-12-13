@@ -16,7 +16,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.10.0.** The insurance certificates, licences and permits that a contract requires can be added to Document Expiry Tracker in the JSP-IT Business Suite, with their expiry status shown back on the contract. See the [changelog](CHANGELOG.md).
+> **Status: v0.11.0.** The contracts' recurring payments, costs and income, go to the cash flow forecast of Cashflow Planner in the JSP-IT Business Suite. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -40,9 +40,9 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 
 ## Features
 
-- **Contracts**: title, reference, partner, category, owner, start and end dates, value (amount, currency, one-time,
-  monthly or annual), notes and a **confidential** flag. Create, edit, record notice, renew, mark as ended,
-  archive, restore and delete.
+- **Contracts**: title, reference, partner, category, owner, start and end dates, value (amount without VAT, currency,
+  one-time, monthly, quarterly or annual, cost or income, VAT rate), notes and a **confidential** flag. Create, edit,
+  record notice, renew, mark as ended, archive, restore and delete.
 - **Four renewal types**: fixed term, **renews automatically** for a renewal period (for example 12 months) unless
   notice is given, **renewal by decision**, and **indefinite** (valid until notice is given).
 - **Notice periods** in days, weeks or months, and an optional **review date** of your own (for example to compare
@@ -72,7 +72,8 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
   with Quotation Calculator's customers, deadlines sent as tasks to Business Checklists or Employee Onboarding with
   their status shown back, documents the contract requires tracked in Document Expiry Tracker with their expiry
   status shown back, deadline reminders in the suite's bell, the suite's notification count and
-  administrators' messages in the header, and moving all data to another installation for the
+  administrators' messages in the header, the contracts' payments in Cashflow Planner's forecast, and moving all data
+  to another installation for the
   [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Finnish and English** user interface and emails; each user chooses their language.
 - **Dark theme**: follows the device's light or dark setting. Printed pages and emails stay light.
@@ -124,7 +125,7 @@ Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the applic
 terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.10.0`, or `0.10` for the latest 0.10 release).
+`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.11.0`, or `0.11` for the latest 0.11 release).
 
 ### Sample data
 
@@ -134,7 +135,7 @@ To try the application with fictional data, start it with `SEED_DEMO_DATA=true`:
 SEED_DEMO_DATA=true docker compose up -d
 ```
 
-This adds three users, five categories, nine partners and twelve contracts whose dates are relative to today, so
+This adds three users, five categories, ten partners and thirteen contracts whose dates are relative to today, so
 the dashboard always shows overdue, current and upcoming deadlines. The data is written in the language of
 `APP_LOCALE` (Finnish by default). Sign in with:
 
@@ -153,12 +154,12 @@ an administrator can instead add marked demo data next to real data and remove i
 Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
 server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
 
-1. Download `contract-reminder-v0.10.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+1. Download `contract-reminder-v0.11.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
    and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
 2. Extract it and prepare the application:
 
    ```bash
-   cd contract-reminder-v0.10.0
+   cd contract-reminder-v0.11.0
    cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
    php artisan key:generate
    touch database/database.sqlite
@@ -287,6 +288,7 @@ All settings are environment variables (or `.env` lines). The most important one
 | `APP_KEY` | generated | Encryption key. In Docker it is generated once and kept in `/data/app_key`; set it yourself to manage it elsewhere. |
 | `APP_LOCALE` | `fi` | Default language (`fi` or `en`) for new users, the sign-in page and the sample data. |
 | `APP_TIMEZONE` | `Europe/Helsinki` | Time zone of the deadlines and the reminder time. |
+| `APP_CURRENCY` | `EUR` | The organisation's own currency (ISO 4217): the default currency of a new contract's value and the currency of the [cash flow](#payments-in-cashflow-planner) that the suite reads. |
 | `REMINDER_TIME` | `07:00` | Daily time of the reminder run. |
 | `DB_CONNECTION` | `sqlite` | `sqlite` or `pgsql` (with `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`). |
 | `DB_DATABASE` | `/data/database.sqlite` (Docker) | SQLite file or PostgreSQL database name. |
@@ -394,7 +396,9 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   `reminderDeliveries`, `deadlineTasks` (deadlines sent as tasks to other suite apps) and `trackedDocuments`
   (documents added to Document Expiry Tracker, with their `idempotencyKey`). Records keep their ids and refer to each other by id (`partnerId`, `categoryId`,
   `contractId`) and to people by ref (`owner`, `createdBy`, `user`); the field names are the columns in camelCase,
-  times are UTC (RFC 3339), dates `YYYY-MM-DD` and amounts decimal strings. The deadlines calculated from a
+  times are UTC (RFC 3339), dates `YYYY-MM-DD` and amounts decimal strings. A contract's `valueDirection` (`cost` or
+  `income`) and `valueVatRate` are missing from exports of versions before 0.11.0; such contracts are imported as costs
+  with the VAT not known. The deadlines calculated from a
   contract's terms are left out and calculated again on import. Demo data, passwords, sessions and single sign-on
   subjects are never exported; a reference to demo data is left out. `GET /api/suite/import` tells whether the app
   is empty (no contracts, partners or categories of its own; users, settings and demo data do not count), and
@@ -411,7 +415,8 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   Quotation Calculator. The body is JSON: `title` (required), `reference`, `partner` (`name` required, `businessId`,
   `contactPerson`, `email`, `phone`, `address`), `startDate` (required) and `endDate` (`YYYY-MM-DD`), `value`
   (`amount` as a decimal string such as `"12500.00"`, `currency` such as `"EUR"` and `period`: `one_time`,
-  `monthly` or `annual`), `notes` and `source` (`app`, `title`, `url`: the record there). An existing partner is
+  `monthly`, `quarterly` or `annual`), `notes` and `source` (`app`, `title`, `url`: the record there). The value of a
+  draft is income, as the partner is a customer; the person can change that before activating it. An existing partner is
   used when one has the same business ID, or the same name and no other business ID; otherwise a new partner is
   added. An existing partner is never changed, and demo partners are never used. The draft is owned by the person
   who sent the request. It answers 201 with
@@ -433,6 +438,39 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
 - **Suite notifications.** `GET /api/suite/notifications?since=<RFC 3339 time>` (any role, with the same tokens)
   gives the person's deadline reminders for the suite dashboard's bell: see
   [Notifications and messages in the suite](#notifications-and-messages-in-the-suite).
+- **Suite cash flow.** `GET /api/suite/cashflow?from=YYYY-MM-DD&to=YYYY-MM-DD` (any role, with the same tokens) gives
+  the payments of the contracts' values for Cashflow Planner's forecast: see
+  [Payments in Cashflow Planner](#payments-in-cashflow-planner).
+
+### Payments in Cashflow Planner
+
+In the suite, Cashflow Planner (in server mode) shows the contracts' payments in its forecast as lines of their own,
+linked back to the contracts. Contract Reminder needs no setting for this: Cashflow Planner asks
+`GET /api/suite/cashflow?from=YYYY-MM-DD&to=YYYY-MM-DD` with the person's own access token, so they see the contracts
+that their role and the confidentiality rules let them see here, and Contract Reminder works on its own as before.
+
+- **Which contracts**: those with a value, a value period and the organisation's currency (`APP_CURRENCY`), and not
+  drafts (their terms have not been checked yet, and the quotation a draft came from is in Quotation Calculator's
+  cash flow). A value in another currency is left out, as it cannot be converted here.
+- **Cost or income**: each contract's value is a **cost** (we pay: a supplier, a lease, a licence) or **income** (we
+  are paid: a customer contract), chosen on the contract form. Existing contracts are costs.
+- **When**: the value is paid on the start date and then every month, quarter or year on the same day of the month
+  (the last day of a shorter month); a one-time value on the start date.
+- **Until when**: a fixed-term contract or one renewed by decision until its end date; an automatically renewing
+  contract until the end of the term at which notice ends it, an indefinite one until its notice period has passed,
+  and either without notice to the end of the asked range. An archived contract stops on the day it was archived, an
+  ended one at its end date (one renewing automatically or indefinite that was ended without recorded notice has no
+  payments).
+- **Amount and VAT**: the value is entered without VAT. With a **VAT rate** the payment is the value with the VAT
+  added, and the VAT in it is given; without one, the value itself with the VAT not known.
+- **The answer**: `{"contract": 1, "app": "contract-reminder", "currency": "EUR", "items": [...]}`, one item per
+  payment: `id` (`contract:<id>:<date>`, or `contract:<id>` for a one-time value; stable), `source`
+  (`contract:<id>`), `direction` (`out` for a cost, `in` for income), `date`, `amount` and `vat` (decimal strings,
+  `vat` `null` when not known), `title`, `counterparty` (the partner, or empty), `status` (`active`, `ending` when
+  notice is given or the contract ends inside the range, `ended` for an ended or archived contract), `probability`
+  (`null`) and `url` (the contract's page). At most 2,000 items, sorted by date, the nearest kept. `from` and `to` are
+  included, and `to` is at most 731 days after `from`; a missing or invalid range answers 400
+  `{"error": "invalid_range", "message": …}`.
 
 ### Notifications and messages in the suite
 

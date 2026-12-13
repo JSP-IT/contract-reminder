@@ -78,7 +78,7 @@ class OverviewTest extends TestCase
         $category = Category::factory()->create(['name' => '@SUM(A1)']);
         Contract::factory()->automatic('2026-12-31')->create([
             'title' => '=HYPERLINK("https://evil.example")', 'partner_id' => $partner->id, 'category_id' => $category->id,
-            'value_amount' => '1250.50', 'value_currency' => 'EUR',
+            'value_amount' => '1250.50', 'value_currency' => 'EUR', 'value_direction' => 'income', 'value_vat_rate' => '25.5',
         ]);
         $user = $this->viewer(['locale' => 'fi']);
 
@@ -97,6 +97,7 @@ class OverviewTest extends TestCase
         $this->assertSame("'@SUM(A1)", $row[4]);
         $this->assertSame('2026-09-30', $row[13]);
         $this->assertSame('1250,50', $row[16]);
+        $this->assertSame(['Tulo: meille maksetaan', '25,50'], [$row[19], $row[20]]);
 
         $user->update(['locale' => 'en']);
         $english = $this->actingAs($user)->get(route('contracts.export'))->streamedContent();

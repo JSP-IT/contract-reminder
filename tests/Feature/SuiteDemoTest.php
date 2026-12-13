@@ -100,7 +100,7 @@ class SuiteDemoTest extends TestCase
         $viewer = $this->token('sub-viewer', 'viewer@example.com', 'viewer');
         $this->demo('GET', $viewer)->assertOk()->assertJsonPath('demo.present', true);
         $this->demo('DELETE', $viewer)->assertForbidden();
-        $this->assertSame(21, Contract::query()->count());
+        $this->assertSame(22, Contract::query()->count());
     }
 
     public function test_post_adds_marked_demo_data_and_a_second_post_leaves_one_set(): void
@@ -112,7 +112,7 @@ class SuiteDemoTest extends TestCase
         $this->assertLessThan(2.0, microtime(true) - $started, 'Adding the demo data is fast.');
 
         $rows = $this->demoRows();
-        $this->assertSame(['User' => 3, 'Category' => 6, 'Partner' => 17, 'Contract' => 21, 'ContractDocument' => 5, 'ReminderDelivery' => 2, 'DeadlineTask' => 1, 'TrackedDocument' => 1, 'Setting' => 1], $rows);
+        $this->assertSame(['User' => 3, 'Category' => 6, 'Partner' => 17, 'Contract' => 22, 'ContractDocument' => 5, 'ReminderDelivery' => 2, 'DeadlineTask' => 1, 'TrackedDocument' => 1, 'Setting' => 1], $rows);
         $response->assertExactJson(['contract' => 1, 'app' => self::CLIENT_ID, 'demo' => ['present' => true, 'items' => array_sum($rows)]]);
         $this->assertSame(0, Contract::query()->where('demo', false)->count(), 'Every row the demo adds is marked.');
         $this->assertSame(0, Partner::query()->where('demo', false)->count());
@@ -149,7 +149,7 @@ class SuiteDemoTest extends TestCase
         // A second POST replaces the set.
         $this->demo('POST', $this->adminToken())->assertOk()->assertJsonPath('demo.items', array_sum($rows));
         $this->assertSame($rows, $this->demoRows());
-        $this->assertSame(21, Contract::query()->count());
+        $this->assertSame(22, Contract::query()->count());
         $this->assertSame(1, User::query()->whereRaw('lower(email) = ?', ['maija.virtanen@demo.invalid'])->count());
 
         $this->demo('GET', $this->adminToken())->assertOk()->assertJsonPath('demo', ['present' => true, 'items' => array_sum($rows)]);
@@ -237,7 +237,7 @@ class SuiteDemoTest extends TestCase
 
         $summary = collect($this->get('/api/suite/summary', $headers)->assertOk()->json('items'))->keyBy('id');
         $this->assertSame(
-            ['overdue' => [3, 'danger'], 'notice_due' => [3, 'warning'], 'due_soon' => [9, 'warning'], 'active_contracts' => [18, 'neutral']],
+            ['overdue' => [3, 'danger'], 'notice_due' => [3, 'warning'], 'due_soon' => [9, 'warning'], 'active_contracts' => [19, 'neutral']],
             $summary->map(fn (array $i) => [$i['value'], $i['tone']])->all(),
         );
 

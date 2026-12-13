@@ -9,6 +9,7 @@ use App\Enums\DeadlineType;
 use App\Enums\NoticeUnit;
 use App\Enums\RenewalType;
 use App\Enums\UserRole;
+use App\Enums\ValueDirection;
 use App\Enums\ValuePeriod;
 use App\Models\Category;
 use App\Models\Contract;
@@ -87,6 +88,10 @@ final class SuiteData
                 'value_amount' => '?decimal:12:2',
                 'value_currency' => '?string:3',
                 'value_period' => '?enum:'.ValuePeriod::class,
+                // Whether the value is a cost or income, and the VAT rate (per cent) added to it for the cash flow. An
+                // export of a version before 0.11.0 has neither: its contracts are costs with the VAT not known.
+                'value_direction' => 'enum:'.ValueDirection::class.'='.ValueDirection::Cost->value,
+                'value_vat_rate' => '?decimal:3:2',
                 'notes' => '?text:10000',
                 'is_confidential' => 'bool',
                 'archived_at' => '?datetime',
@@ -256,6 +261,7 @@ final class SuiteData
             ! in_array($row['reminder_days'], [null, ''], true) && in_array(ReminderPlanner::parse($row['reminder_days']), [null, []], true) => 'reminderDays is not a list of days',
             ($row['value_amount'] === null) !== ($row['value_currency'] === null) => 'valueAmount and valueCurrency go together',
             $row['value_currency'] !== null && preg_match('/^[A-Z]{3}$/', $row['value_currency']) !== 1 => 'valueCurrency is not a currency code',
+            $row['value_vat_rate'] !== null && (float) $row['value_vat_rate'] > 100 => 'valueVatRate is more than 100',
             $row['source_app'] !== null && preg_match('/^[a-z0-9-]{1,40}$/', $row['source_app']) !== 1 => 'sourceApp is not an app id',
             $row['idempotency_key'] !== null && preg_match('/^[A-Za-z0-9_.:-]{1,80}$/', $row['idempotency_key']) !== 1 => 'idempotencyKey is not valid',
             $row['idempotency_fingerprint'] !== null && preg_match('/^[0-9a-f]{64}$/', $row['idempotency_fingerprint']) !== 1 => 'idempotencyFingerprint is not a SHA-256 in hex',

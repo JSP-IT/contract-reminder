@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Deadlines\ReminderPlanner;
 use App\Enums\NoticeUnit;
 use App\Enums\RenewalType;
+use App\Enums\ValueDirection;
 use App\Enums\ValuePeriod;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -35,6 +36,7 @@ class ContractRequest extends FormRequest
             'is_confidential' => $this->boolean('is_confidential'),
             'value_currency' => $this->filled('value_currency') ? strtoupper(trim((string) $this->input('value_currency'))) : null,
             'value_amount' => $this->filled('value_amount') ? str_replace([' ', "\u{00A0}", ','], ['', '', '.'], (string) $this->input('value_amount')) : null,
+            'value_vat_rate' => $this->filled('value_vat_rate') ? str_replace([' ', "\u{00A0}", ',', '%'], ['', '', '.', ''], (string) $this->input('value_vat_rate')) : null,
         ]);
     }
 
@@ -83,6 +85,9 @@ class ContractRequest extends FormRequest
             'value_amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999999.99'],
             'value_currency' => ['nullable', 'required_with:value_amount', 'string', 'size:3', 'alpha:ascii'],
             'value_period' => ['nullable', Rule::enum(ValuePeriod::class)],
+            // Kept as it is when the form does not send it.
+            'value_direction' => ['sometimes', 'required', Rule::enum(ValueDirection::class)],
+            'value_vat_rate' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             'notes' => ['nullable', 'string', 'max:10000'],
             'is_confidential' => ['boolean'],
             'documents' => ['array', 'max:'.self::MAX_DOCUMENTS],
@@ -132,6 +137,7 @@ class ContractRequest extends FormRequest
         if ($data['value_amount'] === null) {
             $data['value_currency'] = null;
             $data['value_period'] = null;
+            $data['value_vat_rate'] = null;
         }
 
         return $data;

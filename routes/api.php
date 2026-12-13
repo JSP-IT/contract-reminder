@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\SuiteAgendaController;
+use App\Http\Controllers\Api\SuiteCashflowController;
 use App\Http\Controllers\Api\SuiteContractDraftController;
 use App\Http\Controllers\Api\SuiteDemoController;
 use App\Http\Controllers\Api\SuiteDirectoryController;
@@ -26,3 +27,5 @@ Route::post('/suite/import', [SuiteTransferController::class, 'import']);
 Route::post('/suite/contract-drafts', [SuiteContractDraftController::class, 'store'])->name('suite.contract-drafts');
 // The partners, for other suite apps to fill in their own forms, such as a new customer in Quotation Calculator.
 Route::get('/suite/directory', SuiteDirectoryController::class)->name('suite.directory');
+// The payments of the contracts' values, for the forecast of Cashflow Planner.
+Route::get('/suite/cashflow', SuiteCashflowController::class)->name('suite.cashflow');

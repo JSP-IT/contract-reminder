@@ -156,7 +156,7 @@ final class SuiteImport
             $row['id'] = $id;
         }
         foreach ($table->fields as $field) {
-            $value = $item[$field->key] ?? null;
+            $value = array_key_exists($field->key, $item) ? $item[$field->key] : $field->default;
             if (is_string($value) && in_array($field->column, $table->links, true)) {
                 $value = self::rewrite($value, $rewrites);
             }

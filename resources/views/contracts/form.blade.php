@@ -121,10 +121,15 @@
         <section class="card card-body" aria-labelledby="sec-value">
             <h2 id="sec-value" class="mb-4">{{ __('contracts.form.value') }}</h2>
             <div class="grid gap-4 md:grid-cols-3">
-                <x-field name="value_amount" inputmode="decimal" :label="__('contracts.fields.value_amount')" :value="$contract->value_amount" />
-                <x-field name="value_currency" :label="__('contracts.fields.value_currency')" :value="$contract->value_currency ?? 'EUR'" maxlength="3" />
+                <x-field name="value_amount" inputmode="decimal" :label="__('contracts.fields.value_amount')" :value="$contract->value_amount"
+                         :hint="__('contracts.form.value_hint')" />
+                <x-field name="value_currency" :label="__('contracts.fields.value_currency')" :value="$contract->value_currency ?? config('app.currency')" maxlength="3" />
                 <x-select name="value_period" :label="__('contracts.fields.value_period')" :value="$contract->value_period" :placeholder="'–'"
                           :options="$enumOptions(\App\Enums\ValuePeriod::class)" />
+                <x-field name="value_vat_rate" inputmode="decimal" :label="__('contracts.fields.value_vat_rate')" :value="$contract->value_vat_rate"
+                         :hint="__('contracts.form.value_vat_rate_hint')" />
+                <x-select name="value_direction" :label="__('contracts.fields.value_direction')" :value="$contract->value_direction" class="md:col-span-2"
+                          :options="$enumOptions(\App\Enums\ValueDirection::class)" :hint="__('contracts.form.value_direction_hint')" />
             </div>
         </section>
 

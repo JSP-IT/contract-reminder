@@ -190,6 +190,9 @@ final class Settings
         } elseif ($documents !== '' && ! self::isHttpUrl($documents)) {
             $problems[] = 'SUITE_DOCUMENTS_URL must start with https:// or http://.';
         }
+        if (preg_match('/^[A-Z]{3}$/', (string) config('app.currency')) !== 1) {
+            $problems[] = 'APP_CURRENCY must be an ISO 4217 currency code, such as EUR.';
+        }
 
         return $problems;
     }

@@ -11,6 +11,7 @@ use App\Enums\ContractStatus;
 use App\Enums\DeadlineType;
 use App\Enums\NoticeUnit;
 use App\Enums\RenewalType;
+use App\Enums\ValueDirection;
 use App\Enums\ValuePeriod;
 use App\Support\Search;
 use App\Support\SuiteApps;
@@ -44,6 +45,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $value_amount
  * @property string|null $value_currency
  * @property ValuePeriod|null $value_period
+ * @property ValueDirection $value_direction Whether the value is a cost or income (GET /api/suite/cashflow).
+ * @property string|null $value_vat_rate The VAT rate in per cent added to the value, which is without VAT; null when not known.
  * @property string|null $notes
  * @property bool $is_confidential
  * @property CarbonImmutable|null $current_term_end
@@ -68,7 +71,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'title', 'reference', 'partner_id', 'category_id', 'owner_id', 'status', 'renewal_type', 'start_date', 'end_date',
     'renewal_period_months', 'notice_period', 'notice_unit', 'notice_given_on', 'review_date', 'reminder_days',
-    'notify_emails', 'value_amount', 'value_currency', 'value_period', 'notes', 'is_confidential',
+    'notify_emails', 'value_amount', 'value_currency', 'value_period', 'value_direction', 'value_vat_rate', 'notes',
+    'is_confidential',
 ])]
 class Contract extends Model
 {
@@ -77,6 +81,7 @@ class Contract extends Model
 
     protected $attributes = [
         'status' => 'active',
+        'value_direction' => 'cost',
         'is_confidential' => false,
     ];
 
@@ -87,6 +92,7 @@ class Contract extends Model
             'renewal_type' => RenewalType::class,
             'notice_unit' => NoticeUnit::class,
             'value_period' => ValuePeriod::class,
+            'value_direction' => ValueDirection::class,
             'next_deadline_type' => DeadlineType::class,
             'start_date' => DateOnly::class,
             'end_date' => DateOnly::class,
@@ -97,6 +103,7 @@ class Contract extends Model
             'next_deadline_on' => DateOnly::class,
             'archived_at' => 'immutable_datetime',
             'value_amount' => 'decimal:2',
+            'value_vat_rate' => 'decimal:2',
             'is_confidential' => 'boolean',
             'demo' => 'boolean',
             'renewal_period_months' => 'integer',

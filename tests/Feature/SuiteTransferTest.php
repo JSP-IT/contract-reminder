@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\NoticeUnit;
 use App\Enums\RenewalType;
+use App\Enums\ValueDirection;
 use App\Models\Category;
 use App\Models\Contract;
 use App\Models\ContractDocument;
@@ -107,7 +108,7 @@ class SuiteTransferTest extends TestCase
             'title' => 'Toimitilan vuokrasopimus', 'reference' => 'V-2024/7', 'partner_id' => $landlord->id, 'category_id' => $facilities->id,
             'owner_id' => $maija->id, 'created_by' => $admin->id, 'start_date' => '2024-01-01', 'reminder_days' => '90,30',
             'notify_emails' => 'talous@example.com, toimisto@example.com', 'value_amount' => '999999999999.99', 'value_currency' => 'EUR',
-            'value_period' => 'monthly', 'notes' => "Indeksi\n\nkorotus", 'created_at' => '2025-01-02 08:30:00', 'updated_at' => '2025-06-30 23:59:59',
+            'value_period' => 'monthly', 'value_vat_rate' => '25.5', 'notes' => "Indeksi\n\nkorotus", 'created_at' => '2025-01-02 08:30:00', 'updated_at' => '2025-06-30 23:59:59',
         ]);
         $backup = Contract::factory()->fixedUntil('2026-04-09')->create([
             'title' => 'Cloud backup', 'partner_id' => $cloud->id, 'category_id' => $it->id, 'owner_id' => $former->id, 'created_by' => $former->id,
@@ -116,6 +117,7 @@ class SuiteTransferTest extends TestCase
         $cleaning = Contract::factory()->create([
             'title' => 'Siivous', 'renewal_type' => RenewalType::Indefinite, 'end_date' => null, 'notice_period' => 30, 'notice_unit' => NoticeUnit::Days,
             'notice_given_on' => '2026-03-01', 'status' => 'notice_given', 'review_date' => '2026-06-01', 'value_amount' => '0.50', 'value_currency' => 'EUR', 'value_period' => 'one_time',
+            'value_direction' => 'income',
         ]);
         // A draft made from a quotation of another suite app, with the link back and the key of the request.
         $draft = Contract::factory()->fixedUntil('2026-06-30')->create([
@@ -247,6 +249,8 @@ class SuiteTransferTest extends TestCase
         $this->assertSame($first['users'][1]['ref'], $exported['owner']);
         $this->assertSame($first['users'][0]['ref'], $exported['createdBy']);
         $this->assertSame(['999999999999.99', 'EUR', 'monthly', true, '2025-01-02T06:30:00Z', '2025-06-30T20:59:59Z'], [$exported['valueAmount'], $exported['valueCurrency'], $exported['valuePeriod'], $exported['isConfidential'], $exported['createdAt'], $exported['updatedAt']]);
+        $this->assertSame(['cost', '25.50'], [$exported['valueDirection'], $exported['valueVatRate']]);
+        $this->assertSame(['income', null], [$first['data']['contracts'][2]['valueDirection'], $first['data']['contracts'][2]['valueVatRate']]);
         $this->assertArrayNotHasKey('noticeDeadline', $exported, 'Calculated deadlines are not exported.');
         $this->assertSame('', $first['data']['contracts'][1]['reminderDays']);
         $draft = $first['data']['contracts'][3];
@@ -365,6 +369,9 @@ class SuiteTransferTest extends TestCase
             'a wrong type' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [0 => ['isConfidential' => 'yes']]]]),
             'a value the app refuses' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [0 => ['endDate' => '2023-01-01']]]]),
             'an invalid enum' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [0 => ['renewalType' => 'sometimes']]]]),
+            'an unknown direction' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [0 => ['valueDirection' => 'out']]]]),
+            'a missing direction' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [0 => ['valueDirection' => null]]]]),
+            'a VAT rate over 100' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [0 => ['valueVatRate' => '100.01']]]]),
             'an invalid source app' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [3 => ['sourceApp' => 'Quotation Calculator']]]]),
             'a source link that is not a web address' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [3 => ['sourceUrl' => 'javascript:alert(1)']]]]),
             'an invalid source app of a partner' => fn (array $d) => array_replace_recursive($d, ['data' => ['partners' => [0 => ['sourceApp' => 'Quotation Calculator']]]]),
@@ -402,7 +409,7 @@ class SuiteTransferTest extends TestCase
         $this->import($document, [['from' => 'ftp://x', 'to' => 'https://y.example']])->assertStatus(400)->assertJsonPath('error', 'invalid_document');
 
         $this->assertSame($before, [User::query()->count(), Contract::query()->count(), Setting::current()->toArray()]);
-        $this->assertSame(21, Contract::query()->where('demo', true)->count(), 'The example data stays when the import is refused.');
+        $this->assertSame(22, Contract::query()->where('demo', true)->count(), 'The example data stays when the import is refused.');
         $this->assertNull(Setting::current()->suite_import_id);
     }
 
@@ -423,6 +430,23 @@ class SuiteTransferTest extends TestCase
         $this->assertSame($local->id, Contract::query()->where('title', 'Toimitilan vuokrasopimus')->sole()->owner_id);
         $this->assertSame($local->id, ReminderDelivery::query()->where('recipient', 'maija.virtanen@example.com')->sole()->user_id);
         $this->assertNotSame($maija->id, $local->id);
+    }
+
+    public function test_an_export_of_an_older_version_imports_its_contracts_as_costs_with_the_vat_not_known(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        $this->api('GET', '/api/suite/import', $this->token())->assertOk();
+        $this->fill();
+        $document = $this->export();
+        foreach ($document['data']['contracts'] as $i => $contract) {
+            unset($document['data']['contracts'][$i]['valueDirection'], $document['data']['contracts'][$i]['valueVatRate']);
+        }
+        $this->emptyInstallation();
+
+        $this->import($document)->assertOk();
+
+        $this->assertSame([ValueDirection::Cost->value], Contract::query()->get()->map(fn (Contract $c) => $c->value_direction->value)->unique()->values()->all());
+        $this->assertSame(0, Contract::query()->whereNotNull('value_vat_rate')->count());
     }
 
     public function test_url_rewrites_change_links_to_suite_apps_only(): void

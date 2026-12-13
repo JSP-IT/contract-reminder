@@ -31,10 +31,12 @@ class ContractExportController extends Controller
                 __('contracts.fields.end_date'), __('contracts.fields.current_term_end'), __('contracts.fields.renewal_period_months'),
                 __('contracts.fields.notice_period'), __('contracts.fields.notice_deadline'), __('contracts.fields.next_deadline'),
                 __('contracts.fields.next_deadline_on'), __('contracts.fields.value_amount'), __('contracts.fields.value_currency'),
-                __('contracts.fields.value_period'), __('contracts.fields.is_confidential'), __('contracts.fields.archived'),
+                __('contracts.fields.value_period'), __('contracts.fields.value_direction'), __('contracts.fields.value_vat_rate'),
+                __('contracts.fields.is_confidential'), __('contracts.fields.archived'),
             ], $delimiter);
+            $decimal = fn (?string $number) => $number !== null && $delimiter === ';' ? str_replace('.', ',', $number) : $number;
 
-            $query->chunk(200, function ($contracts) use ($out, $delimiter) {
+            $query->chunk(200, function ($contracts) use ($out, $delimiter, $decimal) {
                 /** @var Contract $c */
                 foreach ($contracts as $c) {
                     Csv::write($out, [
@@ -43,8 +45,8 @@ class ContractExportController extends Controller
                         Format::iso($c->current_term_end), $c->renewal_period_months,
                         $c->notice_period !== null ? $c->notice_unit?->label($c->notice_period) : '',
                         Format::iso($c->notice_deadline), $c->next_deadline_type?->label(), Format::iso($c->next_deadline_on),
-                        $c->value_amount !== null && $delimiter === ';' ? str_replace('.', ',', $c->value_amount) : $c->value_amount,
-                        $c->value_currency, $c->value_period?->label(),
+                        $decimal($c->value_amount), $c->value_currency, $c->value_period?->label(),
+                        $c->value_amount !== null ? $c->value_direction->label() : '', $decimal($c->value_vat_rate),
                         $c->is_confidential ? __('app.yes') : __('app.no'), $c->isArchived() ? __('app.yes') : __('app.no'),
                     ], $delimiter);
                 }

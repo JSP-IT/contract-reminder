@@ -7,6 +7,7 @@ use App\Enums\DeadlineType;
 use App\Enums\NoticeUnit;
 use App\Enums\RenewalType;
 use App\Enums\UserRole;
+use App\Enums\ValueDirection;
 use App\Enums\ValuePeriod;
 use App\Models\Category;
 use App\Models\Contract;
@@ -25,7 +26,8 @@ use Carbon\CarbonImmutable;
  *  - overdue: a missed notice deadline, a passed review date and a contract that has ended but is not marked ended;
  *  - today: a notice deadline and a review date of the caller's contracts, and a contract that ends;
  *  - within 7 and 30 days: notice deadlines, renewal decisions and contract ends;
- *  - later: the rest, and history: an ended and an archived contract and reminders sent earlier;
+ *  - later: the rest, among them a customer's maintenance agreement that brings income every quarter (the other values
+ *    are costs, most with VAT 25.5 %), and history: an ended and an archived contract and reminders sent earlier;
  *  - two contracts added earlier today, one of them by the caller;
  *  - a draft that the caller made from an accepted quotation in Quotation Calculator today, waiting to be activated,
  *    with the liability insurance certificate it requires added to Document Expiry Tracker;
@@ -74,6 +76,8 @@ final class SuiteDemoContent
         $storage = $this->partner($this->t('Varastohotelli Oy', 'Storage Hotel Ltd'), null, 'varaukset@example.net');
         $coffee = $this->partner($this->t('Kahvihetki Oy', 'Coffee Break Ltd'), null, 'myynti@example.org');
         $backup = $this->partner($this->t('Varmuuskopio Oy', 'Safe Backup Ltd'), null, 'support@example.com');
+        // A customer.
+        $housing = $this->partner($this->t('Asunto Oy Koivurinne', 'Koivurinne Housing Company'), 'Anna Laine', 'anna.laine@example.com', $this->t('Koivurinteentie 4, 02100 Espoo', 'Koivurinteentie 4, 02100 Espoo, Finland'));
 
         // Overdue: the notice deadline was five days ago, before the renewal, and nobody has acted on it yet.
         $printer = $this->contract($me, [
@@ -90,7 +94,7 @@ final class SuiteDemoContent
             'title' => $this->t('Puhelin- ja mobiililiittymät', 'Phone and mobile subscriptions'), 'partner_id' => $telecom->id,
             'category_id' => $it->id, 'renewal_type' => RenewalType::Indefinite, 'start_date' => $today->subYears(4),
             'notice_period' => 1, 'notice_unit' => NoticeUnit::Months, 'review_date' => $today->subDays(4),
-            'value_amount' => '310.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::Monthly,
+            'value_amount' => '310.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::Monthly, 'value_vat_rate' => null,
             'notes' => $this->t('Tarkista hinnat ja vertaa tarjouksiin.', 'Check the prices and compare offers.'),
         ], created: $today->subYears(2));
 
@@ -119,7 +123,7 @@ final class SuiteDemoContent
             'category_id' => $staff->id, 'renewal_type' => RenewalType::Automatic,
             'start_date' => $today->subYears(2)->subMonths(4), 'end_date' => $today->addMonthsNoOverflow(8), 'renewal_period_months' => 12,
             'notice_period' => 3, 'notice_unit' => NoticeUnit::Months, 'review_date' => $today,
-            'value_amount' => '4200.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::Annual,
+            'value_amount' => '4200.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::Annual, 'value_vat_rate' => '0.00',
             'notes' => $this->t('Vuosikatsaus palveluntarjoajan kanssa: käyttöaste ja hinnat.', 'Annual review with the provider: usage and prices.'),
         ], [[$this->t('Toimintasuunnitelma', 'Occupational health plan'), 'https://docs.example.com/contracts/occupational-health.pdf']], created: $today->subYears(2)->subMonths(4));
 
@@ -163,7 +167,7 @@ final class SuiteDemoContent
             'partner_id' => $insurer->id, 'category_id' => $insurance->id, 'renewal_type' => RenewalType::Manual,
             'start_date' => $today->subYear()->addDays(40), 'end_date' => $today->addDays(40),
             'notice_period' => 1, 'notice_unit' => NoticeUnit::Months,
-            'value_amount' => '3150.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::Annual,
+            'value_amount' => '3150.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::Annual, 'value_vat_rate' => '0.00',
         ], [[$this->t('Vakuutuskirja', 'Insurance policy'), 'https://docs.example.com/contracts/business-insurance.pdf']], created: $today->subYear()->addDays(40));
 
         $this->contract($juha, [
@@ -208,6 +212,16 @@ final class SuiteDemoContent
             'value_amount' => '89.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::Monthly,
         ], created: $today->subYears(2)->addMonths(3));
 
+        // Income: a customer pays for maintenance every quarter.
+        $this->contract($maija, [
+            'title' => $this->t('Kiinteistön huoltosopimus', 'Property maintenance agreement'), 'reference' => 'HS-2025-12',
+            'partner_id' => $housing->id, 'category_id' => $services->id, 'renewal_type' => RenewalType::Automatic,
+            'start_date' => $today->subMonths(9)->startOfMonth(), 'end_date' => $today->subMonths(9)->startOfMonth()->addYears(2)->subDay(),
+            'renewal_period_months' => 12, 'notice_period' => 3, 'notice_unit' => NoticeUnit::Months,
+            'value_amount' => '1450.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::Quarterly, 'value_direction' => ValueDirection::Income,
+            'notes' => $this->t('Huolto neljännesvuosittain, laskutus jakson alussa.', 'Maintenance every quarter, invoiced at the start of each quarter.'),
+        ], created: $today->subMonths(9)->startOfMonth());
+
         $this->contract($maija, [
             'title' => $this->t('Sähkösopimus', 'Electricity contract'), 'category_id' => $facilities->id,
             'renewal_type' => RenewalType::Fixed, 'start_date' => $today->subMonths(8), 'end_date' => $today->addDays(120),
@@ -250,12 +264,11 @@ final class SuiteDemoContent
         // A draft made from an accepted quotation in Quotation Calculator earlier today, waiting to be checked: the
         // customer of the quotation is the partner. The quotation is in the example data of Quotation Calculator, whose
         // address this app does not know, so the source has no link.
-        $housing = $this->partner($this->t('Asunto Oy Koivurinne', 'Koivurinne Housing Company'), 'Anna Laine', 'anna.laine@example.com', $this->t('Koivurinteentie 4, 02100 Espoo', 'Koivurinteentie 4, 02100 Espoo, Finland'));
         $renovation = $this->contract($me, [
             'title' => $this->t('Kerhohuoneen remontti', 'Club room renovation'), 'partner_id' => $housing->id,
             'status' => ContractStatus::Draft, 'renewal_type' => RenewalType::Fixed,
             'start_date' => $today->addDays(14), 'end_date' => $today->addDays(42),
-            'value_amount' => '7460.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::OneTime,
+            'value_amount' => '7460.00', 'value_currency' => 'EUR', 'value_period' => ValuePeriod::OneTime, 'value_direction' => ValueDirection::Income,
         ], created: $now->subMinutes(10)->max($today), source: [
             'source_app' => 'quotation-calculator',
             'source_title' => $this->t('Kerhohuoneen remontti', 'Club room renovation'),
@@ -364,7 +377,11 @@ final class SuiteDemoContent
             $created = $created->setTime(10, 15);
         }
         $created = $created->min(CarbonImmutable::now());
-        $contract = new Contract($attributes + ['status' => ContractStatus::Active, 'owner_id' => $owner->id]);
+        // A value is without VAT, with Finland's general VAT rate unless the contract says otherwise.
+        $contract = new Contract($attributes + [
+            'status' => ContractStatus::Active, 'owner_id' => $owner->id,
+            'value_vat_rate' => isset($attributes['value_amount']) ? '25.50' : null,
+        ]);
         $contract->forceFill([
             'created_by' => $owner->id,
             'demo' => true,

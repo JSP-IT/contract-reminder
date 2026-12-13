@@ -21,6 +21,9 @@ use Illuminate\Support\Str;
  * `datetime` (RFC 3339, exported in UTC), `decimal:<digits>:<scale>` (a decimal string, not negative), `in:<a>:<b>…`,
  * `enum:<class>`, `email:<max>`, `url:<max>` (http or https), `user` (a ref of the document's users) and `ref:<key>`
  * (the id of a record in data.<key>).
+ *
+ * A trailing `=<value>` is the value of a column that was added later, for a document that does not have its key
+ * (exported by an older version), for example `enum:App\Enums\ValueDirection=cost`.
  */
 final class Field
 {
@@ -31,15 +34,20 @@ final class Field
         public readonly string $type,
         public readonly bool $nullable,
         private readonly array $args,
+        public readonly ?string $default = null,
     ) {}
 
     public static function parse(string $column, string $spec): self
     {
+        $default = null;
+        if (str_contains($spec, '=')) {
+            [$spec, $default] = explode('=', $spec, 2);
+        }
         $parts = explode(':', ltrim($spec, '?'));
         $type = array_shift($parts);
         $key = Str::camel($type === 'user' ? (string) preg_replace('/_id$/', '', $column) : $column);
 
-        return new self($column, $key, $type, str_starts_with($spec, '?'), $parts);
+        return new self($column, $key, $type, str_starts_with($spec, '?'), $parts, $default);
     }
 
     /** The table a `ref` field points to (its key in data), or null for other types. */
