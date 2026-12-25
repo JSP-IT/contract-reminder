@@ -19,6 +19,8 @@ final class SuiteApps
         'office-booking' => 'Office Booking',
         'price-list-builder' => 'Price List Builder',
         'quotation-calculator' => 'Quotation Calculator',
+        'staff-manager' => 'JSP-StaffManager',
+        'timesheet' => 'JSP-Timesheet',
     ];
 
     /** The app's name, or its id for an app that is not in the list. */
