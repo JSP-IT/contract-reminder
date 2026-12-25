@@ -6,10 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-25
+
 ### Changed
 
 - The new apps of JSP-IT Business Suite are shown by their names, JSP-StaffManager and JSP-Timesheet, and not by their
   ids.
+- Updated Vite to 8.4.4 (the build tool).
 
 ## [0.11.1] - 2026-12-25
 
@@ -253,7 +256,8 @@ First release.
 - Docker image and Compose setup with a scheduler service; SQLite by default, PostgreSQL supported.
 - Sample data (`SEED_DEMO_DATA=true` or `php artisan db:seed`).
 
-[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.2...HEAD
+[0.11.2]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.9.0...v0.10.0
