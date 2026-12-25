@@ -6,10 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-25
+
 ### Security
 
-- Updated Symfony to 7.4.27 and league/commonmark to 2.11.4, which fix known vulnerabilities (among them CVE-2026-149619
-  and CVE-2026-149621).
+- Updated Laravel to 13.47.0, Symfony from 8.2 to 7.4.27, Guzzle to 8.8.1 and league/commonmark to 2.11.4, which fix known
+  vulnerabilities, some of them rated high (the release notes name them). No visible changes.
+
+### Changed
+
+- The README screenshots are retaken and also come in Finnish (`docs/screenshots/fi/`).
 
 ## [0.11.0] - 2026-12-13
 
@@ -242,7 +248,8 @@ First release.
 - Docker image and Compose setup with a scheduler service; SQLite by default, PostgreSQL supported.
 - Sample data (`SEED_DEMO_DATA=true` or `php artisan db:seed`).
 
-[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.8.0...v0.9.0
