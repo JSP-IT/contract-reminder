@@ -19,8 +19,15 @@ All notable changes to this project are documented in this file. The format is b
 - **Only mine** in the suite's Today: the app tells which deadlines are of your own contracts.
 - The README tells in which ways the app can be used and what it does together with the other JSP-IT apps.
 
+### Changed
+
+- The link back to JSP-IT Business Suite is always first in the header, on a phone as *← Suite*.
+
 ### Fixed
 
+- The header fits every screen from a small phone to a wide display; before, its end could be outside the screen. On a phone
+  the language is chosen in the account menu. On a computer the pages are on a row of their own.
+- The start page no longer scrolls sideways on a phone; a wide table scrolls in its own card.
 - The suite's Today and calendars show a deadline as overdue exactly when this app does. A contract whose end date or review
   date has passed is now shown as overdue, and the notice deadlines of terms that have already been renewed are not.
 

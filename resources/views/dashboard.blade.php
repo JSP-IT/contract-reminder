@@ -48,7 +48,7 @@
         </div>
     </section>
 
-    <div class="grid gap-6 xl:grid-cols-3">
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <section class="card xl:col-span-2" aria-labelledby="attention-heading">
             <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
                 <h2 id="attention-heading">{{ __('dashboard.attention', ['days' => \App\Http\Controllers\DashboardController::ATTENTION_DAYS]) }}</h2>
