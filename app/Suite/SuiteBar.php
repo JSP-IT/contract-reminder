@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * The suite bar of JSP-IT Business Suite (integration contract 1, "Suite bar"): the bell with the person's number of
+ * The suite bar of Business Suite (integration contract 1, "Suite bar"): the bell with the person's number of
  * unread notifications and the administrators' messages. The page's script asks GET /suite-bar of this application,
  * which asks the dashboard (GET <SUITE_INTERNAL_URL or SUITE_URL>/api/suite-bar) from the server with the person's own
  * access token; the browser never gets the token.
@@ -47,7 +47,7 @@ final class SuiteBar
      * (a password sign-in, an old session or a failed refresh), or the dashboard refused, failed, was too slow or
      * answered something that is not a suite bar.
      *
-     * @return array{unread: int, unreadText: string, complete: bool, panelUrl: string, messages: list<array{id: int, severity: string, text: string, link: string|null}>}|null
+     * @return array{unread: int, unreadText: string, complete: bool, panelUrl: string, messages: list<array{id: int, severity: string, text: string, link: string|null}>, language?: string}|null
      */
     public function current(Request $request, string $locale): ?array
     {
@@ -58,7 +58,7 @@ final class SuiteBar
         $cached = $session->get(self::SESSION_KEY);
         if (is_array($cached) && ($cached['locale'] ?? null) === $locale && is_int($cached['at'] ?? null)
             && $cached['at'] > now()->getTimestamp() - self::CACHE_SECONDS && array_key_exists('bar', $cached)) {
-            /** @var array{unread: int, unreadText: string, complete: bool, panelUrl: string, messages: list<array{id: int, severity: string, text: string, link: string|null}>}|null */
+            /** @var array{unread: int, unreadText: string, complete: bool, panelUrl: string, messages: list<array{id: int, severity: string, text: string, link: string|null}>, language?: string}|null */
             return $cached['bar'];
         }
 
@@ -95,7 +95,7 @@ final class SuiteBar
         }
     }
 
-    /** @return array{unread: int, unreadText: string, complete: bool, panelUrl: string, messages: list<array{id: int, severity: string, text: string, link: string|null}>}|null */
+    /** @return array{unread: int, unreadText: string, complete: bool, panelUrl: string, messages: list<array{id: int, severity: string, text: string, link: string|null}>, language?: string}|null */
     private function ask(Request $request, string $locale): ?array
     {
         $token = $this->tokens->accessToken($request);
@@ -127,7 +127,7 @@ final class SuiteBar
      * that do not fit are left out, an unknown severity is `info`, and a link that is not an http or https address is
      * dropped. The panel's address is used only under SUITE_URL; otherwise the bell leads to <SUITE_URL>/notifications.
      *
-     * @return array{unread: int, unreadText: string, complete: bool, panelUrl: string, messages: list<array{id: int, severity: string, text: string, link: string|null}>}|null
+     * @return array{unread: int, unreadText: string, complete: bool, panelUrl: string, messages: list<array{id: int, severity: string, text: string, link: string|null}>, language?: string}|null
      */
     public static function parse(mixed $json): ?array
     {
@@ -152,13 +152,16 @@ final class SuiteBar
             }
         }
 
+        // The language the person has chosen in the suite; missing when there is none or the dashboard is older.
+        $language = SuiteLanguage::checked($json['language'] ?? null);
+
         return [
             'unread' => $unread,
             'unreadText' => self::oneLine($unreadText),
             'complete' => ($json['complete'] ?? true) !== false,
             'panelUrl' => self::panelUrl($json['panelUrl'] ?? null),
             'messages' => $messages,
-        ];
+        ] + ($language === null ? [] : ['language' => $language]);
     }
 
     /** The bell's address: the dashboard's panel if it is under SUITE_URL, otherwise <SUITE_URL>/notifications. */

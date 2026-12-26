@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
 
 /**
  * GET /api/suite/cashflow?from=YYYY-MM-DD&to=YYYY-MM-DD: the payments that the contracts' values bring from `from` to
- * `to`, for the forecast of Cashflow Planner in JSP-IT Business Suite. One item per payment, with the same permissions as
+ * `to`, for the forecast of Cashflow Planner in Business Suite. One item per payment, with the same permissions as
  * the contract pages: every role sees the values, and a confidential contract only its owner, its creator and the
  * administrators. See App\Cashflow\ContractPayments for which contracts pay and when.
  *

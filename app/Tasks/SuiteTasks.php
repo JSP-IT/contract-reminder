@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * A contract's deadlines as tasks in other apps of JSP-IT Business Suite (SUITE_TASK_URLS), such as a one-off checklist
+ * A contract's deadlines as tasks in other apps of Business Suite (SUITE_TASK_URLS), such as a one-off checklist
  * in Business Checklists or a task in an onboarding of Employee Onboarding, through their task endpoints (integration
  * contract 1): where a task can go (GET /api/suite/tasks/targets), sending it (POST /api/suite/tasks) and how it is
  * doing (GET /api/suite/tasks?ids=).
@@ -407,18 +407,18 @@ final class SuiteTasks
         return $known;
     }
 
-    /** The app's name as it last gave it, or the JSP-IT app of its id. */
+    /** The JSP-IT app of the id, or the name that another app last gave itself. */
     private function name(string $app): string
     {
-        return $this->known()[$app]['name'] ?? SuiteApps::name($app);
+        return SuiteApps::name($app, $this->known()[$app]['name'] ?? '');
     }
 
     /** A name for a configured address: the app that answered there, else the JSP-IT app its host names, else the host. */
     private function nameForUrl(string $url): string
     {
-        foreach ($this->known() as $entry) {
+        foreach ($this->known() as $app => $entry) {
             if ($entry['url'] === $url) {
-                return $entry['name'];
+                return SuiteApps::name($app, $entry['name']);
             }
         }
         $host = (string) parse_url($url, PHP_URL_HOST);
@@ -547,7 +547,7 @@ final class SuiteTasks
             $targets[] = ['id' => $target['id'], 'title' => $title, 'detail' => $detail];
         }
 
-        return ['app' => $json['app'], 'name' => $name !== '' ? $name : SuiteApps::name($json['app']), 'targets' => $targets];
+        return ['app' => $json['app'], 'name' => SuiteApps::name($json['app'], (string) $name), 'targets' => $targets];
     }
 
     /**

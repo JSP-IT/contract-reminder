@@ -20,7 +20,7 @@ return [
     'lookup' => [
         'title' => 'Find in another app',
         'label' => 'Name, business ID, contact person or email',
-        'help' => 'Fills in the form with the details another app of the suite has. Check them before saving.',
+        'help' => 'Fills in the form with the details another app of Business Suite has. Check them before saving.',
         'search' => 'Search',
         'results' => 'Found in :app',
         'count' => ':count found in :app',

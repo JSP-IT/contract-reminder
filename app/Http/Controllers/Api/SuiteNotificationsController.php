@@ -15,7 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * GET /api/suite/notifications?since=: the person's notifications for the bell of the JSP-IT Business Suite dashboard
+ * GET /api/suite/notifications?since=: the person's notifications for the bell of the Business Suite dashboard
  * (integration contract 1). They are the deadline reminders that the reminder emails send, one notification per
  * deadline, for the same people: the contract's owner, and the administrators for a contract without an active owner
  * or other recipients. Unlike the emails, they do not depend on email: they are there whether the email was sent,

@@ -21,7 +21,7 @@ use Throwable;
 
 /**
  * Documents that a contract requires, such as the insurance certificate or the licence that a partner must keep valid,
- * added to the app of JSP-IT Business Suite that tracks documents' expiry (SUITE_DOCUMENTS_URL, normally Document
+ * added to the app of Business Suite that tracks documents' expiry (SUITE_DOCUMENTS_URL, normally Document
  * Expiry Tracker) through its document endpoints (integration contract 1): where a document can go
  * (GET /api/suite/documents/targets), adding it (POST /api/suite/documents) and how it is doing
  * (GET /api/suite/documents?ids=).

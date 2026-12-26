@@ -45,7 +45,7 @@
     @endif
 
     @foreach ($cleared as $task)
-        <p class="alert-success alert mb-6" role="status" data-review-cleared>{{ __('tasks.review_cleared', ['date' => Format::date($task->deadline_on), 'app' => $task->app_name]) }}</p>
+        <p class="alert-success alert mb-6" role="status" data-review-cleared>{{ __('tasks.review_cleared', ['date' => Format::date($task->deadline_on), 'app' => $task->appName()]) }}</p>
     @endforeach
     @if ($taskGone)
         <p class="alert-warning alert mb-6" role="status">{{ __('tasks.gone') }}</p>

@@ -18,7 +18,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\Support\FakeOidcProvider;
 use Tests\TestCase;
 
-/** POST /api/suite/contract-drafts: contract drafts made from other apps of JSP-IT Business Suite. */
+/** POST /api/suite/contract-drafts: contract drafts made from other apps of Business Suite. */
 class SuiteContractDraftTest extends TestCase
 {
     use RefreshDatabase;

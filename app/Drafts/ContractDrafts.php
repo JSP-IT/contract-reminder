@@ -11,7 +11,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Contract drafts that other apps of JSP-IT Business Suite make (POST /api/suite/contract-drafts), for example from an
+ * Contract drafts that other apps of Business Suite make (POST /api/suite/contract-drafts), for example from an
  * accepted quotation in Quotation Calculator. A draft is an ordinary contract with the status `draft`: it has no
  * deadlines and sends no reminders until someone checks its terms and activates it. The caller owns it and created it,
  * exactly as if they had added it on the contract form.

@@ -4,12 +4,13 @@ namespace App\Models;
 
 use App\Casts\DateOnly;
 use App\Enums\DeadlineType;
+use App\Support\SuiteApps;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A contract's deadline sent as a task to another app of JSP-IT Business Suite (see App\Tasks\SuiteTasks): one per
+ * A contract's deadline sent as a task to another app of Business Suite (see App\Tasks\SuiteTasks): one per
  * deadline and app. The task's title, address and status are what that app told; they are shown as plain text, and
  * the address only when it is an http or https address.
  *
@@ -67,6 +68,12 @@ class DeadlineTask extends Model
     public function sender(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sent_by');
+    }
+
+    /** The app's name in the language of the page. */
+    public function appName(): string
+    {
+        return SuiteApps::name($this->app, $this->app_name);
     }
 
     /** The deadline's key, as in the address of the "Send as a task" form: `<type>:<YYYY-MM-DD>`. */

@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A document that a contract requires, added to another app of JSP-IT Business Suite that tracks its expiry (see
+ * A document that a contract requires, added to another app of Business Suite that tracks its expiry (see
  * App\Documents\SuiteDocuments), normally Document Expiry Tracker. The title, address, expiry date and status are what
  * that app told; they are shown as plain text, and the address only when it is an http or https address.
  *

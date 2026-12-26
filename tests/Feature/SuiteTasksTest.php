@@ -369,7 +369,7 @@ class SuiteTasksTest extends TestCase
         $this->signedIn($editor)->get(route('contracts.show', ['contract' => $lease, 'task' => 'notice:2026-09-30']))->assertOk()
             ->assertSee(__('tasks.confidential', [], 'fi'))->assertSee('Lähetä tehtäväksi');
 
-        $this->followingRedirects()->send($lease, 'notice:2026-09-30', 'business-checklists/new')->assertOk()->assertSee('Lähetetty tehtäväksi sovellukseen Business Checklists');
+        $this->followingRedirects()->send($lease, 'notice:2026-09-30', 'business-checklists/new')->assertOk()->assertSee('Lähetetty tehtäväksi sovellukseen Tarkistuslistat');
         $body = $this->sent('create')[0]->data();
         $this->assertSame(160, mb_strlen($body['title']));
         $this->assertStringEndsWith('…', $body['title']);
@@ -379,6 +379,7 @@ class SuiteTasksTest extends TestCase
 
     public function test_answers_of_the_other_apps_are_checked(): void
     {
+        app()->setLocale('en');
         $this->assertNull(SuiteTasks::parseTargets('x'));
         $this->assertNull(SuiteTasks::parseTargets(['contract' => 1, 'app' => 'Business Checklists', 'targets' => []]));
         $this->assertNull(SuiteTasks::parseTargets(['contract' => '1', 'app' => 'business-checklists', 'targets' => []]));

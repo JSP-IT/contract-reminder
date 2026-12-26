@@ -9,7 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * "Send as a task": a contract's deadline as a task in another app of JSP-IT Business Suite (see App\Tasks\SuiteTasks).
+ * "Send as a task": a contract's deadline as a task in another app of Business Suite (see App\Tasks\SuiteTasks).
  * The form is on the contract's page (`?task=<type>:<date>`); this sends the chosen deadline to the chosen target. Only
  * with single sign-on and SUITE_TASK_URLS, for the people who may change the contract, while it is not archived.
  */
@@ -38,6 +38,6 @@ class ContractTaskController extends Controller
         }
 
         return redirect()->to(route('contracts.show', $contract).'#deadline-'.SuiteTasks::key($deadline))
-            ->with('status', __('tasks.sent_done', ['app' => $result['task']->app_name, 'title' => $result['task']->task_title]));
+            ->with('status', __('tasks.sent_done', ['app' => $result['task']->appName(), 'title' => $result['task']->task_title]));
     }
 }

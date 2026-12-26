@@ -302,6 +302,7 @@ class SuiteDirectoryTest extends TestCase
 
     public function test_answers_of_the_other_app_are_checked(): void
     {
+        app()->setLocale('en');
         $this->assertNull(Directory::parse('not json'));
         $this->assertNull(Directory::parse(['contract' => 1, 'app' => 'Quotation Calculator', 'items' => []]));
         $this->assertNull(Directory::parse(['contract' => '1', 'app' => 'quotation-calculator', 'items' => []]));
@@ -327,7 +328,8 @@ class SuiteDirectoryTest extends TestCase
 
         $many = Directory::parse(['contract' => 1, 'app' => 'quotation-calculator', 'name' => 'Tarjouslaskuri', 'items' => array_fill(0, 60, $valid)]);
         $this->assertCount(50, $many->entries);
-        $this->assertSame('Tarjouslaskuri', $many->appName);
+        $this->assertSame('Quotation Calculator', $many->appName, 'A known app is called by its name in the language of the page.');
+        $this->assertSame('Our register', Directory::parse(['contract' => 1, 'app' => 'our-register', 'name' => 'Our register', 'items' => []])->appName);
     }
 
     public function test_settings_that_cannot_work_are_reported(): void

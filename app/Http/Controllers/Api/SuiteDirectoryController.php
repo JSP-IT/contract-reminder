@@ -8,7 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * GET /api/suite/directory?q=&limit=: the partners, for another app of JSP-IT Business Suite to fill in its own form,
+ * GET /api/suite/directory?q=&limit=: the partners, for another app of Business Suite to fill in its own form,
  * such as a new customer in Quotation Calculator. Read only; every role sees every partner, as on the partner list.
  *
  * The endpoint follows the JSP-IT interoperability standard 1.0.0: errors are {"error", "message"} with the message in
