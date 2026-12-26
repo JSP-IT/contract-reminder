@@ -334,7 +334,7 @@ class SuiteCashflowTest extends TestCase
         // The draft made from an accepted quotation in Quotation Calculator: the only other income, as a draft.
         $this->assertSame(['Club room renovation', 'Property maintenance agreement'], $items->where('direction', 'in')->pluck('title')->unique()->sort()->values()->all());
         $draft = $items->firstWhere('title', 'Club room renovation');
-        $this->assertSame(['2026-03-24', '7460.00', null, 'draft', 'Koivurinne Housing Company'], [$draft['date'], $draft['amount'], $draft['vat'], $draft['status'], $draft['counterparty']]);
+        $this->assertSame(['2026-03-24', '4510.80', null, 'draft', 'Koivurinne Housing Company'], [$draft['date'], $draft['amount'], $draft['vat'], $draft['status'], $draft['counterparty']]);
     }
 
     public function test_a_draft_made_from_another_app_is_included_as_a_draft_and_keeps_its_ids_when_activated(): void

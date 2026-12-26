@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The example data that JSP-IT Business Suite adds is now that of the example company the suite's apps share: the
+  draft of the club room renovation has the net total of the quotation it was made from, 4,510.80 euros.
+
 ### Fixed
 
 - With single sign-on, a link to a page in an email or in another app opens that page also when you have to sign in
