@@ -1,7 +1,7 @@
 @props(['task', 'withDeadline' => false])
 @php
     use App\Support\Format;
-    $label = __('tasks.sent', ['app' => $task->app_name, 'title' => $task->task_title]);
+    $label = __('tasks.sent', ['app' => $task->appName(), 'title' => $task->task_title]);
     $statusText = match ($task->task_status) {
         'done' => $task->task_done_at ? __('tasks.status.done_on', ['date' => Format::date($task->task_done_at->setTimezone(config('app.timezone')))]) : __('tasks.status.done'),
         'cancelled' => __('tasks.status.cancelled'),

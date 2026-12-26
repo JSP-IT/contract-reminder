@@ -5,7 +5,7 @@ return [
     'send_label' => 'Send “:deadline” as a task',
     'title' => 'Send as a task',
     'deadline' => ':type :date',
-    'intro' => 'Choose where the deadline goes in another app of the suite. The task gets the contract’s title, the deadline date, the contract’s owner as the responsible person and a link back to this contract.',
+    'intro' => 'Choose where the deadline goes in another app of Business Suite. The task gets the contract’s title, the deadline date, the contract’s owner as the responsible person and a link back to this contract.',
     'finishes' => [
         'review' => 'When the task is done there, the review is done: the review date is removed from this contract, once.',
         'other' => 'The task’s status is shown here. The contract itself stays as it is: record notice, renew or mark it ended here as usual.',

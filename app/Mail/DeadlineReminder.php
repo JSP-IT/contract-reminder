@@ -27,7 +27,7 @@ class DeadlineReminder extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: __('mail.reminder.subject', [
+        return new Envelope(from: Sender::address(), subject: __('mail.reminder.subject', [
             'type' => $this->deadline->type->label(),
             'title' => $this->contract->title,
             'when' => Format::daysFrom($this->daysLeft),

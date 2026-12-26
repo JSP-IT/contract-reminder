@@ -39,7 +39,7 @@ return [
     ],
     'isolated' => [
         'badge' => 'Eristetty',
-        'notice' => 'Eristetty tila: sovellus ei ota yhteyksiä ulospäin. Kertakirjautuminen, JSP-IT Business Suiten toiminnot ja sähköposti ovat pois päältä.',
+        'notice' => 'Eristetty tila: sovellus ei ota yhteyksiä ulospäin. Kertakirjautuminen, Business Suiten toiminnot ja sähköposti ovat pois päältä.',
         'ignored' => 'Asetukset, joita ei käytetä: :names.',
     ],
     'yes' => 'Kyllä',

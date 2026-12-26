@@ -5,7 +5,7 @@ return [
     'send_label' => 'Lähetä ”:deadline” tehtäväksi',
     'title' => 'Lähetä tehtäväksi',
     'deadline' => ':type :date',
-    'intro' => 'Valitse, minne määräaika menee toisessa suiten sovelluksessa. Tehtävä saa sopimuksen nimen, määräpäivän, vastuuhenkilöksi sopimuksen vastuuhenkilön ja linkin tähän sopimukseen.',
+    'intro' => 'Valitse, minne määräaika menee toisessa Business Suiten sovelluksessa. Tehtävä saa sopimuksen nimen, määräpäivän, vastuuhenkilöksi sopimuksen vastuuhenkilön ja linkin tähän sopimukseen.',
     'finishes' => [
         'review' => 'Kun tehtävä on tehty siellä, tarkistus on tehty: tarkistuspäivä poistetaan tältä sopimukselta kerran.',
         'other' => 'Tehtävän tila näkyy täällä. Sopimus itse pysyy ennallaan: kirjaa irtisanominen, uusi sopimus tai merkitse se päättyneeksi täällä tavalliseen tapaan.',
@@ -13,7 +13,7 @@ return [
     'confidential' => 'Sopimus on luottamuksellinen: jokainen, joka näkee tehtävän toisessa sovelluksessa, näkee sen nimen.',
     'sign_in' => 'Kirjautumisesi muihin sovelluksiin on päättynyt. Kirjaudu uudelleen, niin voit lähettää tehtäviä.',
     'sign_in_link' => 'Kirjaudu uudelleen',
-    'unavailable' => ':app ei ole juuri nyt tavoitettavissa.',
+    'unavailable' => 'Sovellus :app ei ole juuri nyt tavoitettavissa.',
     'none' => 'Mikään sovellus ei ota sinulta tehtäviä juuri nyt.',
     'already_sent' => 'Lähetetty jo tänne: uusi lähetys antaa saman tehtävän.',
     'targets' => 'Minne tehtävä menee',
@@ -33,7 +33,7 @@ return [
     'errors' => [
         'forbidden' => 'Sinulla ei ole oikeutta lisätä tehtäviä sovellukseen :app.',
         'not_found' => 'Valittua kohdetta ei enää ole sovelluksessa :app. Valitse toinen.',
-        'failed' => ':app ei ole juuri nyt tavoitettavissa. Yritä myöhemmin uudelleen.',
+        'failed' => 'Sovellus :app ei ole juuri nyt tavoitettavissa. Yritä myöhemmin uudelleen.',
     ],
     'earlier' => 'Aiemmat tehtäviksi lähetetyt määräajat',
     'review_cleared' => 'Tarkistus :date tehtiin sovelluksessa :app, joten tarkistuspäivä poistettiin sopimukselta.',

@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Oidc\Settings;
+use App\Suite\SuiteLanguage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +46,7 @@ class UserController extends Controller
         return view('admin.users.form', ['user' => $user]);
     }
 
-    public function update(Request $request, User $user): RedirectResponse
+    public function update(Request $request, User $user, SuiteLanguage $suite): RedirectResponse
     {
         $data = $this->validated($request, $user);
         // Without password sign-in, passwords are managed at the single sign-on provider.
@@ -73,6 +74,12 @@ class UserController extends Controller
                 throw ValidationException::withMessages(['role' => __('admin.users.last_admin')]);
             }
         });
+
+        // Only the administrator's own language is also theirs in the suite, never another person's.
+        if ($user->is($request->user()) && $user->wasChanged('locale')) {
+            $request->session()->put('locale', $user->locale);
+            $suite->tell($request, $user->locale);
+        }
 
         return redirect()->route('users.index')->with('status', __('admin.users.updated'));
     }

@@ -114,7 +114,7 @@ final class Directory
             }
         }
 
-        return new DirectoryResult(DirectoryResult::OK, $app, $name !== '' ? $name : SuiteApps::name($app), $entries);
+        return new DirectoryResult(DirectoryResult::OK, $app, SuiteApps::name($app, (string) $name), $entries);
     }
 
     private static function entry(mixed $item): ?DirectoryEntry

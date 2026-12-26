@@ -38,6 +38,6 @@ class ContractTaskController extends Controller
         }
 
         return redirect()->to(route('contracts.show', $contract).'#deadline-'.SuiteTasks::key($deadline))
-            ->with('status', __('tasks.sent_done', ['app' => $result['task']->app_name, 'title' => $result['task']->task_title]));
+            ->with('status', __('tasks.sent_done', ['app' => $result['task']->appName(), 'title' => $result['task']->task_title]));
     }
 }

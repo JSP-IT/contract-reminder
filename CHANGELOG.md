@@ -16,17 +16,25 @@ All notable changes to this project are documented in this file. The format is b
   the log of the server.
 - The example contracts of the suite open the right quotation, task and document in the other apps. This needs the next
   version of JSP-IT Business Suite; add the example data again after updating.
-- **Only mine** in the suite's Today: the app tells which deadlines are of your own contracts.
+- **Only my tasks** in the suite's Today: the app tells which deadlines are of your own contracts.
 - Signing out of JSP-IT Business Suite, or of another of its apps, also ends the session in this app. This needs the next
   version of the suite, or the back-channel logout URL in the provider's settings for the app.
 - The README tells in which ways the app can be used and what it does together with the other JSP-IT apps.
 
 ### Changed
 
-- The link back to JSP-IT Business Suite is always first in the header, on a phone as *← Suite*.
+- The link back to JSP-IT Business Suite is always first in the header and says *← Business Suite*, the name of the suite
+  in all the texts of the app now. On a narrow screen it is on a row of its own above the app's name.
+- In Finnish, this app and the others of JSP-IT Business Suite are called by their Finnish names everywhere, as here
+  *Sopimusmuistuttaja*. Earlier the names were partly in English. This also goes for the emails and their sender, unless
+  you have set a `MAIL_FROM_NAME` of your own.
+- Staff Manager and Timesheet are shown by these names, without *JSP-* in front.
 
 ### Fixed
 
+- The app follows the language chosen in JSP-IT Business Suite, from the first page on, and a language changed here changes
+  in the suite and its other apps too. Before, each app stayed in its own language. This needs the next version of the
+  suite.
 - The header fits every screen from a small phone to a wide display; before, its end could be outside the screen. On a phone
   the language is chosen in the account menu. On a computer the pages are on a row of their own.
 - The start page no longer scrolls sideways on a phone; a wide table scrolls in its own card.

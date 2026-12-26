@@ -10,7 +10,7 @@ A self-hosted **contract deadline and renewal tracker** for small and medium-siz
 contracts with their partners, terms, renewal rules and notice periods, and Contract Reminder works out the
 **notice deadlines, renewal dates and expiry dates**, shows them on a **dashboard, deadline list and calendar**,
 and sends **email reminders** before each deadline, so that no lease, subscription or service contract renews
-or lapses by accident. Finnish and English.
+or lapses by accident. Finnish and English. In Finnish the app is called *Sopimusmuistuttaja*.
 
 Runs on your own server with SQLite (or PostgreSQL). No paid services or telemetry, and no external APIs are needed.
 
@@ -298,7 +298,7 @@ Every integration is optional and needs single sign-on. Without the settings not
 | --- | --- | --- | --- |
 | Quotation Calculator | [Contract draft](#single-sign-on-and-jsp-it-business-suite), to this app | An accepted quotation: title, number, customer, dates, value and a link | `SUITE_CONTRACT_URL` in Quotation Calculator |
 | Quotation Calculator | [Partner details](#partners-from-other-apps), both ways | Name, business ID, contact person, email, phone and address, copied once | `SUITE_DIRECTORY_URL` in the app that searches |
-| JSP-Timesheet | Partner details, from this app | A partner's name, business ID and a link, for a project's customer | JSP-Timesheet's `SUITE_DIRECTORY_URL` set to this app |
+| Timesheet | Partner details, from this app | A partner's name, business ID and a link, for a project's customer | Timesheet's `SUITE_DIRECTORY_URL` set to this app |
 | Business Checklists, Employee Onboarding | [Deadline as a task](#deadlines-as-tasks-in-other-apps), from this app; its status back | Title, partner, due date, responsible person and a link; back: open, done or cancelled | `SUITE_TASK_URLS` |
 | Document Expiry Tracker | [Document to keep valid](#documents-in-document-expiry-tracker), from this app; its status back | Name, category, number, holder, expiry date, responsible person and a link; back: the expiry date and status | `SUITE_DOCUMENTS_URL` |
 | Cashflow Planner | [Expected payments](#payments-in-cashflow-planner), from this app | The contracts' payments: date, amount, VAT, partner and a link | `SUITE_CASHFLOW_URLS` in Cashflow Planner (server mode) |
@@ -429,7 +429,7 @@ All settings are environment variables (or `.env` lines). The most important one
 | `OIDC_ISSUER` | *(none)* | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; the redirect addresses are built from `APP_URL`. See [Single sign-on](#single-sign-on-and-jsp-it-business-suite). |
 | `OIDC_CLIENT_ID` | `contract-reminder` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | *(none)* | The client secret (or `OIDC_CLIENT_SECRET_FILE` with the path of a file that holds it). |
-| `OIDC_PROVIDER_NAME` | *(none)* | Name on the sign-in button, for example `JSP-IT Business Suite`. |
+| `OIDC_PROVIDER_NAME` | *(none)* | Name on the sign-in button, for example `Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, first-run setup and user and password management when single sign-on is on. |
 | `SUITE_URL` | *(none)* | Address of the JSP-IT Business Suite dashboard, linked from the header. With single sign-on it also turns on the [suite bar](#notifications-and-messages-in-the-suite). |
 | `SUITE_INTERNAL_URL` | *(none)* | Address of the suite dashboard for calls from this server, for example `http://portal:8080` inside the suite's Compose network. Empty uses `SUITE_URL`. |
@@ -495,6 +495,13 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   (OpenID Connect Back-Channel Logout, `POST /auth/oidc/backchannel-logout`), and the sessions that came from the same
   sign-in at the provider end here too: a page that is open leads to the sign-in at its next request. The person's other browsers and password sign-ins stay. If the app
   does not answer when the provider calls, the session ends after `SESSION_LIFETIME` minutes without use, as before.
+- **Language.** From version 0.12.0 the app is in the language the person has chosen in JSP-IT Business Suite, from the first
+  page on: the dashboard's links have it (`/auth/oidc/login?next=…&lang=fi`), and the
+  [suite bar](#notifications-and-messages-in-the-suite) gives it to a page opened in another way. It is saved as the
+  person's own language, which the reminder emails follow too. Changing the language here
+  tells it to the dashboard (`PUT /api/suite-bar/language`, with the person's own access token), so the other apps follow.
+  A page is never loaded again over something typed: then the next page is in the new language. Without the suite and in
+  isolated mode the app's language is its own.
 - **Suite summary.** `GET /api/suite/summary` answers the suite dashboard with the numbers of overdue deadlines,
   notice periods ending within 30 days, deadlines within 30 days and active contracts, counted with the person's own
   permissions. It accepts only the provider's access tokens whose audience includes Contract Reminder's client. See

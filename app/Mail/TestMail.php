@@ -14,7 +14,7 @@ class TestMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: __('mail.test.subject'));
+        return new Envelope(from: Sender::address(), subject: __('mail.test.subject'));
     }
 
     public function content(): Content
