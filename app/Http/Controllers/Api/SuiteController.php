@@ -214,7 +214,7 @@ abstract class SuiteController extends Controller
 
     /**
      * The items of the rows in the order of their sort keys (the time first), at most $max. When there are more, the
-     * person's own items are kept before the others'.
+     * person's own items are kept before the others' (the payments of the cash flow are nobody's own).
      *
      * @param  list<array{sort: array<int, int|string>, item: array<string, mixed>}>  $rows
      * @return list<array<string, mixed>>
@@ -224,7 +224,7 @@ abstract class SuiteController extends Controller
         $order = fn (array $a, array $b) => $a['sort'] <=> $b['sort'];
         usort($rows, $order);
         if (count($rows) > $max) {
-            usort($rows, fn (array $a, array $b) => $b['item']['mine'] <=> $a['item']['mine']);
+            usort($rows, fn (array $a, array $b) => ($b['item']['mine'] ?? false) <=> ($a['item']['mine'] ?? false));
             $rows = array_slice($rows, 0, $max);
             usort($rows, $order);
         }
