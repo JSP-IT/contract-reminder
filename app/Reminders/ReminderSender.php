@@ -11,6 +11,7 @@ use App\Models\Contract;
 use App\Models\ReminderDelivery;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\IsolatedMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Log;
@@ -24,6 +25,9 @@ use Throwable;
  *
  * Demo data of the suite demo (see App\Demo\SuiteDemo) never sends email: demo contracts get no reminders, and demo
  * users and `.invalid` addresses never receive one.
+ *
+ * In isolated mode nothing is sent and no delivery is recorded. The day is remembered, so that a reminder that became
+ * due then is not sent after the mode is turned off; a delivery that had failed before it is still retried.
  */
 final class ReminderSender
 {
@@ -37,6 +41,7 @@ final class ReminderSender
         $result = new ReminderResult;
         $settings = Setting::current();
         $admins = null;
+        $isolated = IsolatedMode::on();
 
         $contracts = Contract::query()
             ->current()
@@ -54,7 +59,7 @@ final class ReminderSender
             }
 
             // Demo contracts of the suite demo never send reminders.
-            if (! $settings->email_reminders_enabled || $contract->demo) {
+            if ($isolated || ! $settings->email_reminders_enabled || $contract->demo) {
                 continue;
             }
 
@@ -67,14 +72,15 @@ final class ReminderSender
                 }
 
                 $recipients ??= $this->recipients($contract, $admins ??= $this->admins());
+                $missed = $settings->isolated_until !== null && $deadline->date->subDays($offset)->lessThanOrEqualTo($settings->isolated_until);
                 foreach ($recipients as $recipient) {
-                    $this->deliver($contract, $deadline, $offset, $recipient, $today, $dryRun, $result);
+                    $this->deliver($contract, $deadline, $offset, $recipient, $today, $dryRun, $missed, $result);
                 }
             }
         }
 
         if (! $dryRun) {
-            $settings->forceFill(['last_reminder_run_at' => now()])->save();
+            $settings->forceFill(['last_reminder_run_at' => now()] + ($isolated ? ['isolated_until' => $today] : []))->save();
         }
 
         return $result;
@@ -132,7 +138,7 @@ final class ReminderSender
             ->all();
     }
 
-    private function deliver(Contract $contract, Deadline $deadline, int $offset, Recipient $recipient, CarbonImmutable $today, bool $dryRun, ReminderResult $result): void
+    private function deliver(Contract $contract, Deadline $deadline, int $offset, Recipient $recipient, CarbonImmutable $today, bool $dryRun, bool $missed, ReminderResult $result): void
     {
         $key = [
             'contract_id' => $contract->id,
@@ -147,6 +153,11 @@ final class ReminderSender
         if ($delivery !== null && ! $this->shouldRetry($delivery)) {
             $result->alreadySent++;
 
+            return;
+        }
+
+        // Became due in isolated mode.
+        if ($delivery === null && $missed) {
             return;
         }
 

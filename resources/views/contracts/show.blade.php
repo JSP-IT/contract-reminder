@@ -369,7 +369,9 @@
         <div class="space-y-6">
             <section class="card card-body" aria-labelledby="reminders-heading">
                 <h2 id="reminders-heading" class="mb-3">{{ __('contracts.form.reminders') }}</h2>
-                @if (! $settings->email_reminders_enabled)
+                @if (\App\Support\IsolatedMode::on())
+                    <p class="alert-info alert mb-3">{{ __('contracts.show.reminders_isolated') }}</p>
+                @elseif (! $settings->email_reminders_enabled)
                     <p class="alert-warning alert mb-3">{{ __('contracts.show.reminders_disabled') }}</p>
                 @endif
                 <p class="text-sm">

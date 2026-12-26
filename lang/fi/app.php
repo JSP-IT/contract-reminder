@@ -37,6 +37,11 @@ return [
         'read_more' => 'Lue lisää',
         'dismiss' => 'Sulje',
     ],
+    'isolated' => [
+        'badge' => 'Eristetty',
+        'notice' => 'Eristetty tila: sovellus ei ota yhteyksiä ulospäin. Kertakirjautuminen, JSP-IT Business Suiten toiminnot ja sähköposti ovat pois päältä.',
+        'ignored' => 'Asetukset, joita ei käytetä: :names.',
+    ],
     'yes' => 'Kyllä',
     'no' => 'Ei',
     'save' => 'Tallenna',

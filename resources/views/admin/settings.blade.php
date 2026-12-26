@@ -1,5 +1,13 @@
 <x-app-layout :title="__('app.nav.settings')">
     <x-page-header :title="__('admin.settings.title')" />
+    @if (\App\Support\IsolatedMode::on())
+        <div class="alert-info alert mb-6" role="note" data-isolated-notice>
+            <p>{{ __('app.isolated.notice') }}</p>
+            @if (\App\Support\IsolatedMode::ignored() !== [])
+                <p class="mt-1">{{ __('app.isolated.ignored', ['names' => implode(', ', \App\Support\IsolatedMode::ignored())]) }}</p>
+            @endif
+        </div>
+    @endif
     <x-error-summary />
     <div class="grid gap-6 lg:grid-cols-2">
         <form method="POST" action="{{ route('settings.update') }}" class="card card-body space-y-4" novalidate>
@@ -25,13 +33,18 @@
                 <dt>{{ __('admin.settings.last_run') }}</dt>
                 <dd>{{ $settings->last_reminder_run_at ? \App\Support\Format::dateTime($settings->last_reminder_run_at) : __('dashboard.scheduler_never') }}</dd>
             </dl>
-            @unless ($mail['delivers'])
-                <p class="alert-warning alert">{{ __('admin.settings.mail_not_configured') }}</p>
-            @endunless
-            <form method="POST" action="{{ route('settings.test-email') }}">
-                @csrf
-                <button type="submit" class="btn btn-secondary">{{ __('admin.settings.send_test') }}</button>
-            </form>
+            @if (\App\Support\IsolatedMode::on())
+                <p id="mail-off" class="alert-info alert">{{ __('admin.settings.mail_isolated') }}</p>
+                <button type="button" class="btn btn-secondary" disabled aria-describedby="mail-off">{{ __('admin.settings.send_test') }}</button>
+            @else
+                @unless ($mail['delivers'])
+                    <p class="alert-warning alert">{{ __('admin.settings.mail_not_configured') }}</p>
+                @endunless
+                <form method="POST" action="{{ route('settings.test-email') }}">
+                    @csrf
+                    <button type="submit" class="btn btn-secondary">{{ __('admin.settings.send_test') }}</button>
+                </form>
+            @endif
         </section>
     </div>
 </x-app-layout>

@@ -144,6 +144,7 @@ return [
         'reminder_days' => 'Muistutukset :days päivää ennen kutakin määräaikaa.',
         'default' => 'oletus',
         'no_reminders' => 'Sähköpostimuistutukset ovat pois päältä tältä sopimukselta.',
+        'reminders_isolated' => 'Eristetty tila on päällä: muistutusviestejä ei lähetetä.',
         'reminders_disabled' => 'Sähköpostimuistutukset on poistettu käytöstä asetuksista, joten muistutuksia ei lähetetä.',
         'recipients' => 'Vastaanottajat',
         'no_recipients' => 'ei vastaanottajia',
