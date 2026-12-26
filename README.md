@@ -497,12 +497,17 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   with the same tokens: the notice, renewal decision, end and review deadlines of the day of the contracts the person
   can see (their own contracts first; renewal dates are left out), and the contracts the person can see that were
   added during the day. Without `date` and `tz` it uses today in the application's time zone (`APP_TIMEZONE`).
+  From version 0.12.0 every item has `mine`: `true` when the person owns the contract (or, for an added contract, added
+  it).
 - **Suite agenda.** `GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<time zone>` gives the same deadline
   items as the feed for every day from `from` to `to` (at most 92 days, at most 500 items, sorted by time), with
   the same tokens and permissions, for the suite's calendars. Recurring renewal terms are expanded within the
   range. An item has the same id as in the feed for that day (`deadline:<contract>:<kind>:<date>`). `tz` defaults
   to `APP_TIMEZONE`; a missing or invalid `from` or `to`, `to` before `from`, a longer range or an invalid `tz`
-  gives 400.
+  gives 400. From version 0.12.0 a passed deadline has the tone `danger` as long as the application's dashboard counts it
+  as overdue, and `neutral` when it needs nothing any more, such as the notice deadline of a term that has been renewed
+  since. So the dashboard's **Today** and the number of overdue deadlines agree. `scope=all`, which Today asks with, gives
+  the same items, as the application shows and counts every contract the person can see.
 - **Suite demo data.** `GET /api/suite/demo` (any role) tells whether demo data is there and how many rows it has.
   `POST /api/suite/demo?tz=<time zone>` (the `admin` role) adds a fresh set: about twenty contracts of a small
   Finnish company with their partners, categories and documents, three fictitious colleagues and reminder history,

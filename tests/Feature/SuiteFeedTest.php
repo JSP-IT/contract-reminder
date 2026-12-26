@@ -137,6 +137,7 @@ class SuiteFeedTest extends TestCase
                 'detail' => 'Owner: Test sub-o',
                 'tone' => 'warning',
                 'url' => FakeOidcProvider::BASE_URL.'/contracts/'.$mine->id,
+                'mine' => true,
             ],
             [
                 'id' => 'deadline:'.$notice->id.':notice:2026-03-20',
@@ -146,6 +147,7 @@ class SuiteFeedTest extends TestCase
                 'title' => 'Notice deadline: Alarm service',
                 'tone' => 'danger',
                 'url' => FakeOidcProvider::BASE_URL.'/contracts/'.$notice->id,
+                'mine' => false,
             ],
             [
                 'id' => 'deadline:'.$expiry->id.':expiry:2026-03-20',
@@ -155,6 +157,7 @@ class SuiteFeedTest extends TestCase
                 'title' => 'Contract ends: Cleaning',
                 'tone' => 'warning',
                 'url' => FakeOidcProvider::BASE_URL.'/contracts/'.$expiry->id,
+                'mine' => false,
             ],
         ], $response->json('items'));
 
@@ -215,6 +218,7 @@ class SuiteFeedTest extends TestCase
             'detail' => 'Lisäsi Carl Creator',
             'tone' => 'neutral',
             'url' => FakeOidcProvider::BASE_URL.'/contracts/'.$early->id,
+            'mine' => false,
         ], $items['contract:'.$early->id.':added']);
         $this->assertArrayNotHasKey('detail', $items['contract:'.$morning->id.':added']);
 

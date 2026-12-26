@@ -134,6 +134,7 @@ class SuiteAgendaTest extends TestCase
             'title' => 'Notice deadline: Alarm service',
             'tone' => 'danger',
             'url' => FakeOidcProvider::BASE_URL.'/contracts/'.$notice->id,
+            'mine' => false,
         ], $response->json('items.1'));
         $this->assertNotContains($before->id, array_map(fn (string $id) => (int) explode(':', $id)[1], $this->ids($response)));
         $this->assertNotContains($after->id, array_map(fn (string $id) => (int) explode(':', $id)[1], $this->ids($response)));

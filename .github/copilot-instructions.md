@@ -33,6 +33,8 @@ starts the Docker image.
   is read back. Calls use the signed-in person's own access token, never a shared one.
 - **Deadline rules** belong in `app/Deadlines`, without database access, with hand-calculated unit tests.
 - **Reminders** are sent at most once, never late from isolated mode, and never for demo data.
+- **Today in the suite shows the same as the app**: overdue in the agenda is what `DeadlineBoard::open()` lists
+  (`tests/Feature/SuiteTodayTest.php`).
 - **Confidential contracts**: every new list, export and endpoint uses `Contract::visibleTo()`.
 - **Integrations are optional**, off without their setting, and never advertised before they exist.
 - **No** telemetry, external services, CDNs or web fonts. The Content Security Policy blocks inline styles and scripts, and
