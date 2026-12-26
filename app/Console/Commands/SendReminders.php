@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Reminders\ReminderSender;
+use App\Support\IsolatedMode;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -18,6 +19,11 @@ class SendReminders extends Command
 
         if ($result->log !== []) {
             $this->table(['Contract', 'Deadline', 'Date', 'Days before', 'Recipient', 'Status'], array_map(array_values(...), $result->log));
+        }
+        if (IsolatedMode::on()) {
+            $this->info($result->contracts.' contracts checked. Isolated mode: no reminders are sent.');
+
+            return self::SUCCESS;
         }
         $this->info(sprintf(
             '%d contracts checked. %s: %d sent, %d failed, %d already sent earlier.',

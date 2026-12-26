@@ -144,6 +144,7 @@ return [
         'reminder_days' => 'Reminders :days days before each deadline.',
         'default' => 'default',
         'no_reminders' => 'Email reminders are turned off for this contract.',
+        'reminders_isolated' => 'Isolated mode is on: no reminder emails are sent.',
         'reminders_disabled' => 'Email reminders are turned off in the settings, so no reminders are sent.',
         'recipients' => 'Recipients',
         'no_recipients' => 'no recipients',

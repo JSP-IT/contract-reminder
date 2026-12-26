@@ -35,6 +35,13 @@ use Carbon\CarbonImmutable;
  */
 final class SuiteDemoContent
 {
+    /** What SuiteDemoLinks finds the records by that are linked with other apps. */
+    public const MAINTENANCE_REFERENCE = 'HS-2025-12';
+
+    public const INSURANCE_ID = 'document-demo-1';
+
+    public const TASK_ID = 'checklist-demo-1';
+
     private readonly CarbonImmutable $today;
 
     private readonly bool $fi;
@@ -214,7 +221,7 @@ final class SuiteDemoContent
 
         // Income: a customer pays for maintenance every quarter.
         $this->contract($maija, [
-            'title' => $this->t('Kiinteistön huoltosopimus', 'Property maintenance agreement'), 'reference' => 'HS-2025-12',
+            'title' => $this->t('Kiinteistön huoltosopimus', 'Property maintenance agreement'), 'reference' => self::MAINTENANCE_REFERENCE,
             'partner_id' => $housing->id, 'category_id' => $services->id, 'renewal_type' => RenewalType::Automatic,
             'start_date' => $today->subMonths(9)->startOfMonth(), 'end_date' => $today->subMonths(9)->startOfMonth()->addYears(2)->subDay(),
             'renewal_period_months' => 12, 'notice_period' => 3, 'notice_unit' => NoticeUnit::Months,
@@ -262,9 +269,9 @@ final class SuiteDemoContent
         ], [[$this->t('Tilausvahvistus', 'Order confirmation'), 'https://docs.example.com/contracts/cloud-backup-order.pdf']], created: $now->subMinutes(20)->max($today));
 
         // A draft made from an accepted quotation in Quotation Calculator earlier today, waiting to be checked: the
-        // customer of the quotation is the partner. The quotation is in the example data of Quotation Calculator with the same net total, whose
-        // address this app does not know, so the source has no link. Like every draft made from another app, it has no
-        // VAT rate yet, and it is in the cash flow with the status `draft`.
+        // customer of the quotation is the partner. The quotation is in the example data of Quotation Calculator with the
+        // same net total; the suite brings its link (SuiteDemoLinks). Like every draft made from another app, it has no VAT
+        // rate yet, and it is in the cash flow with the status `draft`.
         $renovation = $this->contract($me, [
             'title' => $this->t('Kerhohuoneen remontti', 'Club room renovation'), 'partner_id' => $housing->id,
             'status' => ContractStatus::Draft, 'renewal_type' => RenewalType::Fixed,
@@ -278,26 +285,25 @@ final class SuiteDemoContent
 
         // The housing company asks for the caller's liability insurance certificate before the work starts, so it was
         // added to Document Expiry Tracker from the draft; it expires in two weeks. The document is in that app's
-        // example data, whose address this app does not know, so it has no link and is never asked about.
+        // example data; the suite brings its link (SuiteDemoLinks). It is never asked about.
         $added = $this->stored($now->subMinutes(5)->max($today));
         $certificate = new TrackedDocument;
         $certificate->forceFill([
-            'contract_id' => $renovation->id, 'app' => 'document-expiry-tracker', 'document_id' => 'document-demo-1',
+            'contract_id' => $renovation->id, 'app' => 'document-expiry-tracker', 'document_id' => self::INSURANCE_ID,
             'title' => $this->t('Vastuuvakuutustodistus', 'Liability insurance certificate'), 'url' => null,
             'status' => TrackedDocument::EXPIRING, 'expiry_on' => $today->addDays(14), 'renewed_on' => null,
             'added_by' => $me->id, 'added_at' => $added, 'demo' => true, 'created_at' => $added, 'updated_at' => $added,
         ])->save();
 
         // The notice deadline of the lease was sent as a task to Business Checklists yesterday and is not done yet. The
-        // checklist is not in that app's example data and this app does not know its address, so the task has no link
-        // and is never asked about.
+        // suite brings the link to that app's example checklist (SuiteDemoLinks). It is never asked about.
         $leaseNotice = $lease->schedule($today)->noticeDeadline;
         if ($leaseNotice !== null) {
             $sent = $this->stored($today->subDay()->setTime(13, 40));
             $task = new DeadlineTask;
             $task->forceFill([
                 'contract_id' => $lease->id, 'deadline_type' => DeadlineType::Notice, 'deadline_on' => $leaseNotice,
-                'app' => 'business-checklists', 'app_name' => 'Business Checklists', 'task_id' => 'checklist-demo-1',
+                'app' => 'business-checklists', 'app_name' => 'Business Checklists', 'task_id' => self::TASK_ID,
                 'task_title' => $this->t('Päätä irtisanomisesta: Toimitilan vuokrasopimus', 'Decide on giving notice: Office lease'),
                 'task_url' => null, 'task_status' => DeadlineTask::OPEN, 'sent_by' => $me->id, 'sent_at' => $sent,
                 'demo' => true, 'created_at' => $sent, 'updated_at' => $sent,

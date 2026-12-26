@@ -6,6 +6,7 @@ use App\Deadlines\ReminderPlanner;
 use App\Http\Controllers\Controller;
 use App\Mail\TestMail;
 use App\Models\Setting;
+use App\Support\IsolatedMode;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,6 +53,9 @@ class SettingsController extends Controller
     /** Sends a test email to the signed-in administrator to check the SMTP configuration. */
     public function testEmail(Request $request): RedirectResponse
     {
+        if (IsolatedMode::on()) {
+            return back()->with('error', __('admin.settings.mail_isolated'));
+        }
         try {
             Mail::to($request->user()->email)->locale(app()->getLocale())->send(new TestMail);
         } catch (Throwable $e) {

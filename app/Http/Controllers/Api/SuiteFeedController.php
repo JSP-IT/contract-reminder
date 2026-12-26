@@ -52,7 +52,7 @@ class SuiteFeedController extends SuiteController
             ->orderBy('id')
             ->limit(self::MAX_FEED_ITEMS)
             ->get()
-            ->map(function (Contract $c) use ($day, $locale) {
+            ->map(function (Contract $c) use ($user, $day, $locale) {
                 $at = $c->created_at->setTimezone($day->getTimezone());
 
                 return [
@@ -66,6 +66,7 @@ class SuiteFeedController extends SuiteController
                         $c->creator === null ? null : __('sso.feed.added_by', ['name' => $c->creator->name], $locale),
                         'neutral',
                         route('contracts.show', $c, false),
+                        in_array($user->id, [$c->owner_id, $c->created_by], true),
                     ),
                 ];
             })

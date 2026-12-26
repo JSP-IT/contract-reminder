@@ -29,7 +29,10 @@ abstract class SuiteController extends Controller
 
     public const MAX_FEED_ITEMS = 50;
 
-    /** Deadlines on the agenda, most important first, with their tone. Renewals only follow a missed notice deadline. */
+    /**
+     * Deadlines on the agenda, most important first, with their tone until the day has passed. Renewals only follow a
+     * missed notice deadline.
+     */
     private const AGENDA_TONES = [
         'notice' => 'danger',
         'decision' => 'danger',
@@ -158,6 +161,10 @@ abstract class SuiteController extends Controller
      * day. Renewal dates are left out, as on the dashboard. The feed and the agenda endpoint share these items, so an
      * item has the same id in both: the contract, the kind of deadline and the date.
      *
+     * A passed deadline is `danger` as long as the dashboard counts it as overdue. What no longer needs attention, such
+     * as the notice deadline of a term that has been renewed since, is `neutral`. The person's own are the contracts
+     * they own, as in the deadline list's "only mine".
+     *
      * The sort key puts the person's own contracts first within a day, then the most important kind of deadline.
      *
      * @return list<array{sort: array<int, int|string>, item: array<string, mixed>}>
@@ -167,16 +174,24 @@ abstract class SuiteController extends Controller
         // Deadlines are calendar dates.
         $calendar = fn (CarbonImmutable $day) => CarbonImmutable::parse($day->toDateString())->startOfDay();
         $order = array_keys(self::AGENDA_TONES);
+        $today = today();
 
         return $board->between($user, $calendar($from), $calendar($to))
             ->filter(fn (DeadlineItem $i) => isset(self::AGENDA_TONES[$i->deadline->type->value]))
-            ->map(function (DeadlineItem $i) use ($user, $from, $order, $locale) {
+            ->map(function (DeadlineItem $i) use ($user, $from, $order, $today, $locale) {
                 $type = $i->deadline->type->value;
                 $date = $i->deadline->date->toDateString();
                 $time = CarbonImmutable::parse($date, $from->getTimezone())->startOfDay();
+                $mine = $i->contract->owner_id === $user->id;
+                $tone = match (true) {
+                    $i->deadline->date->greaterThan($today) => self::AGENDA_TONES[$type],
+                    ! $i->isOpen($today) => 'neutral',
+                    $i->deadline->date->lessThan($today) => 'danger',
+                    default => self::AGENDA_TONES[$type],
+                };
 
                 return [
-                    'sort' => [$time->getTimestamp(), $i->contract->owner_id === $user->id ? 0 : 1, (int) array_search($type, $order, true), $i->contract->title],
+                    'sort' => [$time->getTimestamp(), $mine ? 0 : 1, (int) array_search($type, $order, true), $i->contract->title],
                     'item' => $this->feedItem(
                         'deadline:'.$i->contract->id.':'.$type.':'.$date,
                         'agenda',
@@ -187,8 +202,9 @@ abstract class SuiteController extends Controller
                             $i->contract->partner?->name,
                             $i->contract->owner === null ? null : __('sso.feed.owner', ['name' => $i->contract->owner->name], $locale),
                         ])),
-                        self::AGENDA_TONES[$type],
+                        $tone,
                         route('contracts.show', $i->contract, false),
+                        $mine,
                     ),
                 ];
             })
@@ -197,16 +213,23 @@ abstract class SuiteController extends Controller
     }
 
     /**
-     * The items of the rows in the order of their sort keys (the time first), at most $max.
+     * The items of the rows in the order of their sort keys (the time first), at most $max. When there are more, the
+     * person's own items are kept before the others' (the payments of the cash flow are nobody's own).
      *
      * @param  list<array{sort: array<int, int|string>, item: array<string, mixed>}>  $rows
      * @return list<array<string, mixed>>
      */
     protected static function sorted(array $rows, int $max): array
     {
-        usort($rows, fn (array $a, array $b) => $a['sort'] <=> $b['sort']);
+        $order = fn (array $a, array $b) => $a['sort'] <=> $b['sort'];
+        usort($rows, $order);
+        if (count($rows) > $max) {
+            usort($rows, fn (array $a, array $b) => ($b['item']['mine'] ?? false) <=> ($a['item']['mine'] ?? false));
+            $rows = array_slice($rows, 0, $max);
+            usort($rows, $order);
+        }
 
-        return array_map(fn (array $row) => $row['item'], array_slice($rows, 0, $max));
+        return array_map(fn (array $row) => $row['item'], $rows);
     }
 
     /**
@@ -220,11 +243,12 @@ abstract class SuiteController extends Controller
     }
 
     /**
-     * An item of the feed. The times are given in the requested time zone; $path is the item's page in the application.
+     * An item of the feed. The times are given in the requested time zone; $path is the item's page in the application,
+     * and $mine tells whether the item is the person's own.
      *
      * @return array<string, mixed>
      */
-    protected function feedItem(string $id, string $kind, CarbonImmutable $time, bool $allDay, string $title, ?string $detail, string $tone, string $path, ?CarbonImmutable $end = null): array
+    protected function feedItem(string $id, string $kind, CarbonImmutable $time, bool $allDay, string $title, ?string $detail, string $tone, string $path, bool $mine, ?CarbonImmutable $end = null): array
     {
         $item = ['id' => $id, 'kind' => $kind, 'time' => $time->toRfc3339String()];
         if ($end !== null) {
@@ -235,7 +259,7 @@ abstract class SuiteController extends Controller
             $item['detail'] = self::clip($detail, 200);
         }
 
-        return $item + ['tone' => $tone, 'url' => Settings::baseUrl().$path];
+        return $item + ['tone' => $tone, 'url' => Settings::baseUrl().$path, 'mine' => $mine];
     }
 
     /** Plain text on one line, at most $max characters. */

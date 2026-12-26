@@ -12,7 +12,7 @@ contracts with their partners, terms, renewal rules and notice periods, and Cont
 and sends **email reminders** before each deadline, so that no lease, subscription or service contract renews
 or lapses by accident. Finnish and English.
 
-Runs on your own server with SQLite (or PostgreSQL). No paid services, external APIs or telemetry.
+Runs on your own server with SQLite (or PostgreSQL). No paid services or telemetry, and no external APIs are needed.
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
@@ -27,6 +27,8 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 - [Screenshots](#screenshots)
 - [Quick start](#quick-start)
 - [Usage](#usage)
+- [Operating Modes and Deployment Options](#operating-modes-and-deployment-options)
+- [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications)
 - [How deadlines are calculated](#how-deadlines-are-calculated)
 - [Email reminders](#email-reminders)
 - [Configuration](#configuration)
@@ -78,6 +80,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services, external 
 - **Finnish and English** user interface and emails; each user chooses their language.
 - **Dark theme**: follows the device's light or dark setting. Printed pages and emails stay light.
 - **Self-hosted**: one Docker image (web application and scheduler), SQLite by default, PostgreSQL supported.
+- **Isolated mode** for closed networks: one setting stops every outbound connection (from version 0.12.0).
 
 ## Screenshots
 
@@ -209,6 +212,127 @@ php artisan schedule:work          # in another terminal: sends the reminders
 6. Follow the **Dashboard**, **Deadlines** and **Calendar**, and use **Export CSV** on the contract list for
    reporting.
 
+## Operating Modes and Deployment Options
+
+Contract Reminder works on its own, without JSP-IT Business Suite or any other service: one server with its own database
+and accounts, and a browser for everyone. That is the default.
+
+| Mode | Support | In this app |
+| --- | --- | --- |
+| Standalone | Supported | The default: accounts and passwords of its own, and an SQLite database on the same server. |
+| Server | Supported | Always a server: Docker Compose, the ready-made image, or a web server with PHP. PostgreSQL if you want it. |
+| Local | Not supported | The contracts are shared and stay on the server, never only in one browser. For one person, run the server on your own computer. |
+| Offline | Not supported | The pages need a connection to the application's server. The internet is not needed. |
+| Isolated | Supported **from version 0.12.0** | `ISOLATED_MODE=true` stops every outbound connection, email included. See [Isolated mode](#isolated-mode). |
+| Headless | Not supported | Contracts are kept up in the browser. The [reminder command](#scheduler) is a part of the server. |
+| Suite-integrated | Supported | Single sign-on, the dashboard's figures and notifications, and the [integrations](#integrations-with-other-jsp-it-applications) below. |
+
+| | |
+| --- | --- |
+| Needs a server | Yes, one of your own. A computer in the office network is enough. |
+| Internet | Not needed by the application. Email needs a mail server and single sign-on its provider; both can be in your own network. |
+| Local network | From the browsers to the server, and from the server to PostgreSQL if you use it |
+| Sign-in | Own accounts with passwords; [single sign-on](#single-sign-on-and-jsp-it-business-suite) next to them or instead of them |
+| Where the data is | In the database on your server. Signed contracts are only linked, never uploaded. |
+| Data this app owns | Contracts and drafts, their deadlines, partners, categories, the reminder history and its own users |
+| Synchronization | None. A task or a document is sent once, and its status is read from the other app. |
+| Backup and restore | See [Backup and restore](#backup-and-restore) |
+
+### Isolated mode
+
+*From version 0.12.0.* `ISOLATED_MODE=true` stops every outbound connection of the application, whatever the other
+settings say. Single sign-on, the suite features and all email are off, and people sign in with passwords. The connection
+to the application's own database is not affected.
+
+With Docker Compose, add the line to `.env` and run `docker compose up -d`. In an installation from a release, add it to
+`.env` and run `php artisan optimize`. Then check the log:
+
+```bash
+docker compose logs app | grep -i isolated
+```
+
+- **You see that it is on**: the log names the settings that are ignored, without their values. Administrators have a
+  badge in the header and the same list in **Settings**. A value that is neither `true` nor `false` stops the start.
+- **Nobody has a password?** When everyone has used single sign-on, the sign-in page has a link for setting an
+  administrator's password. As there is data already, it asks for a code. Opening the page writes the code to the log of
+  the server: `docker compose logs app | grep code`. It works for an hour.
+- **Reminders**: no email is sent. The deadlines are in the dashboard, the deadline list and the calendar as usual. After
+  the mode is turned off, the reminders that became due meanwhile are **not** sent late; the next ones are sent as usual.
+- **Links stay**: a contract still shows its quotation, tasks and documents as they were last known. Opening a link is
+  done by your browser, not by the application.
+
+### When something is not available
+
+- **The application's server or database**: the pages do not work until it answers. A form that is not saved is lost if
+  the page is closed.
+- **The internet**: no effect, unless your mail server or single sign-on provider is there.
+- **The mail server**: a failed reminder is tried again on the next runs, up to three times. The dashboard and the
+  calendar show the deadline in any case.
+- **The scheduler**: no reminders are sent. The dashboard warns about it after 36 hours, and the next run catches up.
+- **The single sign-on provider**: signing in through it is not possible. People who are signed in go on, and passwords
+  work if they are on.
+- **Another application or the dashboard**: see [Integrations](#integrations-with-other-jsp-it-applications).
+
+### Examples
+
+- **A small office on its own**: `docker compose up -d` as in [Quick start](#quick-start), and the `MAIL_*` settings for
+  the reminders. Without them the reminders are only written to the log, and the deadlines are followed on the dashboard.
+- **In the suite**: the suite's Compose file sets `OIDC_ISSUER`, `SUITE_URL` and the addresses of the other apps. An
+  accepted quotation then becomes a contract draft with one button.
+- **In a closed network**: build the image where there is internet, carry it in as a file and start it with
+  `ISOLATED_MODE=true` in `.env`. Look at the dashboard regularly, as no email reminds you.
+
+  ```bash
+  docker compose build && docker save -o contract-reminder.tar contract-reminder:local   # with internet
+  docker load -i contract-reminder.tar && docker compose up -d --no-build                # in the closed network
+  ```
+
+**Limitations**: no offline use, no uploading of files, and no email in isolated mode. How the modes work in the whole
+suite: [operating modes](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/operating-modes.md).
+
+## Integrations with other JSP-IT applications
+
+Every integration is optional and needs single sign-on. Without the settings nothing is shown and nothing is sent.
+
+| Application | Integration | Data exchanged | Requirements |
+| --- | --- | --- | --- |
+| Quotation Calculator | [Contract draft](#single-sign-on-and-jsp-it-business-suite), to this app | An accepted quotation: title, number, customer, dates, value and a link | `SUITE_CONTRACT_URL` in Quotation Calculator |
+| Quotation Calculator | [Partner details](#partners-from-other-apps), both ways | Name, business ID, contact person, email, phone and address, copied once | `SUITE_DIRECTORY_URL` in the app that searches |
+| JSP-Timesheet | Partner details, from this app | A partner's name, business ID and a link, for a project's customer | JSP-Timesheet's `SUITE_DIRECTORY_URL` set to this app |
+| Business Checklists, Employee Onboarding | [Deadline as a task](#deadlines-as-tasks-in-other-apps), from this app; its status back | Title, partner, due date, responsible person and a link; back: open, done or cancelled | `SUITE_TASK_URLS` |
+| Document Expiry Tracker | [Document to keep valid](#documents-in-document-expiry-tracker), from this app; its status back | Name, category, number, holder, expiry date, responsible person and a link; back: the expiry date and status | `SUITE_DOCUMENTS_URL` |
+| Cashflow Planner | [Expected payments](#payments-in-cashflow-planner), from this app | The contracts' payments: date, amount, VAT, partner and a link | `SUITE_CASHFLOW_URLS` in Cashflow Planner (server mode) |
+| Business Calendar, Meeting Minutes | Agenda, from this app | The contracts' deadlines: title, day and a link | `SUITE_AGENDA_URLS` in those apps |
+| JSP-IT Business Suite | Dashboard, from this app | Figures, today's deadlines and reminders for the bell | This app in the suite |
+| JSP-IT Business Suite | [Bell and messages](#notifications-and-messages-in-the-suite), to this app | The number of unread notifications and the administrators' messages | `SUITE_URL` |
+| JSP-IT Business Suite | Example data, export and import, both ways | Removable example records; all data as one JSON file for moving to another server | The `admin` role |
+| Excel, LibreOffice | File, from this app | The filtered contract list as CSV | None: works in every mode |
+
+**From a sale to a contract**: a customer accepts a renovation in Quotation Calculator. One button makes the draft here,
+with the customer and the sum. Someone checks the terms and selects **Activate**, and the reminders begin.
+
+**A lease that must be decided on**: the notice deadline is sent to Business Checklists as a task for the office manager.
+When it is ticked off there, the contract's page shows it as done. Recording the notice is still done here.
+
+**A subcontractor's insurance**: the certificate is added from the contract to Document Expiry Tracker, which reminds
+about it. The contract shows when it is about to expire.
+
+**The rent in the forecast**: the lease's monthly payments are in Cashflow Planner's forecast without typing them again.
+
+- **Configuration**: the suite's Compose file sets everything for you. Elsewhere, see the `OIDC_*` and `SUITE_*` settings
+  in [Configuration](#configuration).
+- **Sign-in and roles**: every call has the signed-in person's own access token, so each app gives only what that person
+  may see and do there. After a password sign-in the calls to other apps are not possible.
+- **Who owns the data**: contracts and partners belong here, and a task or a document to the app that received it. Partner
+  details are copied once, and later changes stay in the app where they are made.
+- **When the other app is away**: the form says so after at most 5 seconds and keeps what was typed, and the contract
+  shows the last known status. Without the dashboard only the bell and the messages are missing.
+- **Sending twice** does not make two tasks or documents.
+- **In isolated mode** the integrations are off, and this app does not answer the other apps either. The CSV file works.
+
+How the apps of the suite work together:
+[app connections](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/app-connections.md).
+
 ## How deadlines are calculated
 
 The short version (details and examples in [docs/deadlines.md](docs/deadlines.md)):
@@ -262,7 +386,8 @@ php artisan reminders:send
 - **Recipients**: the contract owner (if active and they have not turned reminders off in **My account**) and the
   contract's additional addresses. A contract with neither goes to the active administrators. Each user receives
   reminders in their own language.
-- Turning **Send email reminders** off in the settings pauses all reminders.
+- Turning **Send email reminders** off in the settings pauses all reminders. In [isolated mode](#isolated-mode) none are
+  sent.
 
 ### SMTP configuration
 
@@ -300,6 +425,7 @@ All settings are environment variables (or `.env` lines). The most important one
 | `SEED_DEMO_DATA` | `false` | Docker: add the sample data to an empty database at start-up. |
 | `RUN_MIGRATIONS` | `true` | Docker: run database migrations at start-up. |
 | `HTTP_PORT` | `8080` | Compose: host port of the application. |
+| `ISOLATED_MODE` | `false` | From version 0.12.0: `true` stops every outbound connection, whatever the other settings say. See [Isolated mode](#isolated-mode). |
 | `OIDC_ISSUER` | *(none)* | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; the redirect addresses are built from `APP_URL`. See [Single sign-on](#single-sign-on-and-jsp-it-business-suite). |
 | `OIDC_CLIENT_ID` | `contract-reminder` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | *(none)* | The client secret (or `OIDC_CLIENT_SECRET_FILE` with the path of a file that holds it). |
@@ -332,8 +458,8 @@ single sign-on are applied as they are).
 
 Contract Reminder can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any
 other standard provider. In [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
-you: one sign-in for all the suite's apps, the suite dashboard shows Contract Reminder's numbers and, in its
-"Today" feed, the day's deadlines, and an administrator can fill the app with demo data and remove it again.
+you. What the apps then do together is in
+[Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications); this section has the details.
 
 **Moving to another suite installation.** The suite exports the data of all its apps, Contract Reminder's included,
 into one package and imports it into the apps of another, empty installation, for example when an organisation moves
@@ -345,6 +471,8 @@ that were sent already are not sent again. See the
 Register Contract Reminder at the provider as a confidential client with:
 
 - redirect URI `APP_URL/auth/oidc/callback`, post-logout redirect URI `APP_URL/`;
+- back-channel logout URL `/auth/oidc/backchannel-logout` at an address of the app that the provider's server reaches, with
+  the session's id (`sid`) in the notice, if signing out elsewhere should end the sessions here (optional);
 - PKCE (`S256`) and the scopes `openid profile email`;
 - the person's roles for the client in the claim `resource_access.<client id>.roles` (Keycloak's client roles):
   `viewer`, `editor` or `admin`. With several roles the most privileged one counts.
@@ -362,7 +490,11 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   Contract Reminder. The sign-in page then goes straight to single sign-on, so a person already signed in to the
   provider gets in without a click. It stays, with its button, when it has a message to show, after signing out and
   if it sent the browser to single sign-on less than a minute ago.
-- **Signing out** also ends the session at the provider, which returns to the sign-in page with a notice.
+- **Signing out** also ends the session at the provider, which returns to the sign-in page with a notice. When the person
+  signs out of the suite or another of its apps, a provider that has the back-channel logout URL tells it to this app
+  (OpenID Connect Back-Channel Logout, `POST /auth/oidc/backchannel-logout`), and the sessions that came from the same
+  sign-in at the provider end here too: a page that is open leads to the sign-in at its next request. The person's other browsers and password sign-ins stay. If the app
+  does not answer when the provider calls, the session ends after `SESSION_LIFETIME` minutes without use, as before.
 - **Suite summary.** `GET /api/suite/summary` answers the suite dashboard with the numbers of overdue deadlines,
   notice periods ending within 30 days, deadlines within 30 days and active contracts, counted with the person's own
   permissions. It accepts only the provider's access tokens whose audience includes Contract Reminder's client. See
@@ -371,12 +503,17 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   with the same tokens: the notice, renewal decision, end and review deadlines of the day of the contracts the person
   can see (their own contracts first; renewal dates are left out), and the contracts the person can see that were
   added during the day. Without `date` and `tz` it uses today in the application's time zone (`APP_TIMEZONE`).
+  From version 0.12.0 every item has `mine`: `true` when the person owns the contract (or, for an added contract, added
+  it).
 - **Suite agenda.** `GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<time zone>` gives the same deadline
   items as the feed for every day from `from` to `to` (at most 92 days, at most 500 items, sorted by time), with
   the same tokens and permissions, for the suite's calendars. Recurring renewal terms are expanded within the
   range. An item has the same id as in the feed for that day (`deadline:<contract>:<kind>:<date>`). `tz` defaults
   to `APP_TIMEZONE`; a missing or invalid `from` or `to`, `to` before `from`, a longer range or an invalid `tz`
-  gives 400.
+  gives 400. From version 0.12.0 a passed deadline has the tone `danger` as long as the application's dashboard counts it
+  as overdue, and `neutral` when it needs nothing any more, such as the notice deadline of a term that has been renewed
+  since. So the dashboard's **Today** and the number of overdue deadlines agree. `scope=all`, which Today asks with, gives
+  the same items, as the application shows and counts every contract the person can see.
 - **Suite demo data.** `GET /api/suite/demo` (any role) tells whether demo data is there and how many rows it has.
   `POST /api/suite/demo?tz=<time zone>` (the `admin` role) adds a fresh set: about twenty contracts of a small
   Finnish company with their partners, categories and documents, three fictitious colleagues and reminder history,
@@ -390,6 +527,10 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   sign-on. Demo data never sends email: the daily reminder run skips demo contracts (their page shows no
   recipients) and never writes to demo users or `.invalid` addresses; a real contract owned by a demo user sends its
   reminders to the administrators. The suite summary, feed and agenda show the demo data like any other.
+  From version 0.12.0 the answers also have `records`, the pages of the contracts that the other apps' example data
+  refers to, and `PUT /api/suite/demo/links` (the `admin` role) takes the other apps' pages, so that the example
+  quotation, task and document of a demo contract open the right page. It changes only demo rows and answers 400 for
+  anything that is not an http or https address.
 - **Suite export and import.** `GET /api/suite/export` (the `admin` role) gives all of the organisation's data as one
   JSON document (format `contract-reminder-suite-export`, version 1): `users` (every user except the demo users,
   with a `ref`, the email address, the name, whether they are active and their `prefs`: `locale` and
@@ -586,6 +727,8 @@ link back to the contract, and Document Expiry Tracker reminds about its expiry 
 - `app/Reminders/ReminderSender` and the `reminders:send` command: delivery with duplicate protection.
 - Each contract stores its calculated current term end, notice deadline and next deadline, so that lists can be
   sorted and filtered in the database. They are recalculated on every save and by the daily reminder run.
+- `app/Providers/IsolatedModeServiceProvider`: the gate for outbound connections. Everything that connects out uses
+  Laravel's HTTP client or mailer, and a test refuses other ways.
 - Docker: one image (Apache and PHP 8.5, non-root, port 8080) used for both the web application and the
   scheduler.
 
@@ -612,9 +755,11 @@ tests/Unit          deadline rules           tests/Feature  pages, permissions, 
   signature, issuer, audience, expiry and nonce. The suite endpoints accept only signed access tokens for the
   application's client; only administrators can add or remove the suite's demo data, which is marked in the
   database and removed by that mark only, and export or import the application's data.
-- Calls to another suite app (the partner search, deadlines sent as tasks) go from the server with the person's own access token, which
-  stays in the encrypted server-side session; they time out after 5 seconds, do not follow redirects, and their
-  answers are checked before anything is shown.
+- Calls to another suite app (the partner search, deadlines sent as tasks, documents to keep valid) go from the server
+  with the person's own access token, which stays in the encrypted server-side session; they time out after 5 seconds,
+  do not follow redirects, and their answers are checked before anything is shown.
+- The only outgoing connections go to the single sign-on provider, the suite apps, the mail server and the log service
+  that you configure. All of them go through one gate, which refuses everything in [isolated mode](#isolated-mode).
 - Sign-in with email and password (bcrypt, at least 10 characters). Five failed attempts lock the account for 15
   minutes, sign-in is rate limited, and the error message does not reveal whether an account exists.
 - Encrypted, `HttpOnly`, `SameSite=Strict` session cookies (`Secure` with `SESSION_SECURE_COOKIE=true`); sessions

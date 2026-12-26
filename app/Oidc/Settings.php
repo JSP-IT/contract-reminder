@@ -2,7 +2,12 @@
 
 namespace App\Oidc;
 
-/** The single sign-on settings (config/oidc.php) and the addresses built from APP_URL. */
+use App\Support\IsolatedMode;
+
+/**
+ * The single sign-on and suite settings (config/oidc.php) and the addresses built from APP_URL. In isolated mode every
+ * setting that would connect out reads as empty, so all that depends on them is off.
+ */
 final class Settings
 {
     /** Single sign-on is on when an issuer is configured. */
@@ -13,7 +18,7 @@ final class Settings
 
     public static function issuer(): string
     {
-        return (string) config('oidc.issuer');
+        return self::outbound('oidc.issuer');
     }
 
     public static function clientId(): string
@@ -43,13 +48,13 @@ final class Settings
     /** Address of the JSP-IT Business Suite dashboard, or an empty string. */
     public static function suiteUrl(): string
     {
-        return (string) config('oidc.suite_url');
+        return self::outbound('oidc.suite_url');
     }
 
     /** Address of the suite dashboard for calls from this server: SUITE_INTERNAL_URL, or SUITE_URL. */
     public static function suiteInternalUrl(): string
     {
-        $internal = (string) config('oidc.suite_internal_url');
+        $internal = self::outbound('oidc.suite_internal_url');
 
         return $internal !== '' ? $internal : self::suiteUrl();
     }
@@ -66,7 +71,7 @@ final class Settings
      */
     public static function directoryUrl(): string
     {
-        return (string) config('oidc.directory_url');
+        return self::outbound('oidc.directory_url');
     }
 
     /** The partner form finds details in another app: SUITE_DIRECTORY_URL is set and single sign-on is on. */
@@ -83,7 +88,7 @@ final class Settings
      */
     public static function taskUrls(): array
     {
-        $urls = array_map(fn (string $url) => rtrim(trim($url), '/'), explode(',', (string) config('oidc.task_urls')));
+        $urls = array_map(fn (string $url) => rtrim(trim($url), '/'), explode(',', self::outbound('oidc.task_urls')));
 
         return array_values(array_unique(array_filter($urls, fn (string $url) => $url !== '')));
     }
@@ -100,7 +105,7 @@ final class Settings
      */
     public static function documentsUrl(): string
     {
-        return (string) config('oidc.documents_url');
+        return self::outbound('oidc.documents_url');
     }
 
     /** Documents that a contract requires can be added to another app: SUITE_DOCUMENTS_URL is set and single sign-on is on. */
@@ -143,10 +148,13 @@ final class Settings
      */
     public static function problems(): array
     {
+        if (IsolatedMode::parse(config('isolated.mode')) === null) {
+            return ['ISOLATED_MODE must be true or false.'];
+        }
         $problems = [];
         $issuer = self::issuer();
         if ($issuer === '') {
-            if (! (bool) config('oidc.local_login')) {
+            if (! IsolatedMode::on() && ! (bool) config('oidc.local_login')) {
                 $problems[] = 'AUTH_LOCAL_LOGIN=false needs single sign-on: set OIDC_ISSUER.';
             }
         } else {
@@ -168,7 +176,7 @@ final class Settings
         if (self::suiteUrl() !== '' && ! self::isHttpUrl(self::suiteUrl())) {
             $problems[] = 'SUITE_URL must start with https:// or http://.';
         }
-        $internal = (string) config('oidc.suite_internal_url');
+        $internal = self::outbound('oidc.suite_internal_url');
         if ($internal !== '' && ! self::isHttpUrl($internal)) {
             $problems[] = 'SUITE_INTERNAL_URL must start with https:// or http://.';
         }
@@ -195,6 +203,12 @@ final class Settings
         }
 
         return $problems;
+    }
+
+    /** A setting that leads to an outbound connection: empty in isolated mode. */
+    private static function outbound(string $key): string
+    {
+        return IsolatedMode::on() ? '' : (string) config($key);
     }
 
     private static function isHttpUrl(string $url): bool

@@ -62,6 +62,7 @@ return [
         'mail' => 'Email delivery',
         'mail_intro' => 'Email is configured with environment variables (MAIL_*), so passwords are never stored in the database. See the README.',
         'mail_not_configured' => 'Email is not configured: messages are only written to the log.',
+        'mail_isolated' => 'Isolated mode is on: the app sends no email, and reminders that become due now are not sent later either. The deadlines are shown in the app as usual.',
         'mailer' => 'Mailer',
         'host' => 'SMTP server',
         'from' => 'Sender',

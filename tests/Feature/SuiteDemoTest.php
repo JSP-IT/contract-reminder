@@ -113,7 +113,7 @@ class SuiteDemoTest extends TestCase
 
         $rows = $this->demoRows();
         $this->assertSame(['User' => 3, 'Category' => 6, 'Partner' => 17, 'Contract' => 22, 'ContractDocument' => 5, 'ReminderDelivery' => 2, 'DeadlineTask' => 1, 'TrackedDocument' => 1, 'Setting' => 1], $rows);
-        $response->assertExactJson(['contract' => 1, 'app' => self::CLIENT_ID, 'demo' => ['present' => true, 'items' => array_sum($rows)]]);
+        $response->assertExactJson(['contract' => 1, 'app' => self::CLIENT_ID, 'demo' => ['present' => true, 'items' => array_sum($rows), 'records' => $this->records()]]);
         $this->assertSame(0, Contract::query()->where('demo', false)->count(), 'Every row the demo adds is marked.');
         $this->assertSame(0, Partner::query()->where('demo', false)->count());
 
@@ -152,7 +152,7 @@ class SuiteDemoTest extends TestCase
         $this->assertSame(22, Contract::query()->count());
         $this->assertSame(1, User::query()->whereRaw('lower(email) = ?', ['maija.virtanen@demo.invalid'])->count());
 
-        $this->demo('GET', $this->adminToken())->assertOk()->assertJsonPath('demo', ['present' => true, 'items' => array_sum($rows)]);
+        $this->demo('GET', $this->adminToken())->assertOk()->assertJsonPath('demo', ['present' => true, 'items' => array_sum($rows), 'records' => $this->records()]);
     }
 
     public function test_the_demo_does_not_change_real_data(): void
@@ -312,5 +312,108 @@ class SuiteDemoTest extends TestCase
         $feed = collect($this->get('/api/suite/feed?date=2026-03-09&tz=Pacific/Honolulu', ['Authorization' => 'Bearer '.$token, 'Accept-Language' => 'en'])->assertOk()->json('items'));
         $this->assertContains('Notice deadline: Accounting software subscription', $feed->pluck('title')->all());
         $this->assertSame(['2026-03-09T19:25:00-10:00', '2026-03-09T20:40:00-10:00', '2026-03-09T20:50:00-10:00'], $feed->where('kind', 'activity')->pluck('time')->values()->all());
+    }
+
+    /** @return array<string, string> The pages of the example contracts that other apps refer to. */
+    private function records(): array
+    {
+        $page = fn (array $titles) => FakeOidcProvider::BASE_URL.'/contracts/'.Contract::query()->where('demo', true)->whereIn('title', $titles)->sole()->id;
+
+        return [
+            'contract-clubroom' => $page(['Club room renovation', 'Kerhohuoneen remontti']),
+            'contract-maintenance' => $page(['Property maintenance agreement', 'Kiinteistön huoltosopimus']),
+        ];
+    }
+
+    private function putLinks(?string $token, string $body): TestResponse
+    {
+        $headers = ['Accept' => 'application/json', 'Content-Type' => 'application/json'] + ($token === null ? [] : ['Authorization' => 'Bearer '.$token]);
+
+        return $this->call('PUT', '/api/suite/demo/links', [], [], [], $this->transformHeadersToServerVars($headers), $body);
+    }
+
+    public function test_the_answers_have_the_pages_of_the_records_that_other_apps_refer_to(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        foreach (['fi', 'en'] as $language) {
+            $this->demo('POST', $this->adminToken(), [], $language)->assertOk()->assertJsonPath('demo.records', $this->records());
+            $this->demo('GET', $this->token('sub-v', 'v@example.com', 'viewer'))->assertOk()->assertJsonPath('demo.records', $this->records());
+        }
+
+        // A record that is gone is left out.
+        Contract::query()->where('demo', true)->where('reference', 'HS-2025-12')->delete();
+        $this->assertSame(['contract-clubroom'], array_keys($this->demo('GET', $this->adminToken())->json('demo.records')));
+        $this->demo('DELETE', $this->adminToken())->assertOk()->assertJsonMissingPath('demo.records');
+    }
+
+    public function test_the_links_to_other_apps_are_set_on_the_example_rows_only(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        $token = $this->adminToken();
+        $this->demo('POST', $token, [], 'en')->assertOk();
+        $draft = Contract::query()->where('demo', true)->where('title', 'Club room renovation')->sole();
+        $lease = Contract::query()->where('demo', true)->where('title', 'Office lease')->sole();
+        // Real rows that look the same, also on an example contract.
+        $real = Contract::factory()->create();
+        $real->forceFill(['source_app' => 'quotation-calculator', 'source_title' => 'Real', 'source_url' => null])->save();
+        $task = DeadlineTask::query()->sole()->replicate()->forceFill(['contract_id' => $real->id, 'demo' => false]);
+        $task->save();
+        $document = TrackedDocument::query()->sole()->replicate()->forceFill(['contract_id' => $real->id, 'demo' => false]);
+        $document->save();
+        $long = 'https://documents.example.test/documents/7?'.str_repeat('x', 2000 - 43);
+        $this->assertSame(2000, strlen($long));
+        $body = (string) json_encode(['links' => [
+            'quotation-clubroom' => 'https://quotes.example.test/quotes/5', 'document-clubroom-insurance' => $long,
+            'task-contract-deadline' => 'http://checklists.localhost:8080/checklists/3', 'handover-evening' => 'https://handover.example.test/1',
+        ]]);
+
+        $before = $this->demo('GET', $token)->json();
+        foreach ([1, 2] as $time) {
+            $this->putLinks($token, $body)->assertOk()->assertExactJson($before);
+        }
+
+        $this->assertSame('https://quotes.example.test/quotes/5', $draft->refresh()->source_url);
+        $this->assertSame($long, $draft->trackedDocuments()->sole()->url);
+        $this->assertSame('http://checklists.localhost:8080/checklists/3', $lease->deadlineTasks()->sole()->task_url);
+        $this->assertSame([null, null, null], [$real->refresh()->source_url, $task->refresh()->task_url, $document->refresh()->url]);
+
+        // The pages show the links and still ask nothing about the example records.
+        config(['oidc.task_urls' => 'https://checklists.example.test', 'oidc.documents_url' => 'https://documents.example.test']);
+        $asked = count($this->provider->requestedUrls);
+        $this->actingAs($this->caller())->withSession(['oidc_tokens' => ['user' => $this->caller()->id, 'access' => 'a', 'refresh' => null, 'expires' => now()->addHour()->getTimestamp()]]);
+        $this->get(route('contracts.show', $draft))->assertOk()->assertSee('href="https://quotes.example.test/quotes/5"', false)->assertSee('href="'.$long.'"', false);
+        $this->get(route('contracts.show', $lease))->assertOk()->assertSee('href="http://checklists.localhost:8080/checklists/3"', false);
+        $this->assertCount($asked, $this->provider->requestedUrls);
+
+        // A fresh set has no links until they are brought again.
+        $this->demo('POST', $token, [], 'en')->assertOk();
+        $this->assertSame(0, Contract::query()->where('demo', true)->whereNotNull('source_url')->count());
+        $this->assertSame(0, DeadlineTask::query()->whereNotNull('task_url')->count() + TrackedDocument::query()->whereNotNull('url')->count());
+    }
+
+    public function test_links_need_the_admin_role_and_the_right_shape(): void
+    {
+        $this->putLinks('anything', '{"links": {}}')->assertNotFound();
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        $token = $this->adminToken();
+        $this->demo('POST', $token)->assertOk();
+
+        $this->putLinks(null, '{"links": {}}')->assertUnauthorized();
+        foreach (['viewer', 'editor'] as $role) {
+            $this->putLinks($this->token('sub-'.$role, $role.'@example.com', $role), '{"links": {}}')->assertForbidden();
+        }
+        foreach (['', '[]', '{}', '{"links": []}', '{"links": ["https://a.example"]}', '{"links": "https://a.example"}', '{"links": {"quotation-clubroom": null}}', '{"links": {"quotation-clubroom": 5}}',
+            '{"links": {"quotation-clubroom": "/contracts/1"}}', '{"links": {"quotation-clubroom": "javascript:alert(1)"}}', '{"links": {"quotation-clubroom": "ftp://a.example/x"}}', '{"links": {"unknown": "nothing"}}',
+            (string) json_encode(['links' => ['quotation-clubroom' => 'https://a.example/'.str_repeat('x', 1983)]]),
+            (string) json_encode(['links' => array_combine(array_map(fn (int $i) => 'key-'.$i, range(1, 101)), array_fill(0, 101, 'https://a.example/'))]),
+        ] as $body) {
+            $this->putLinks($token, $body)->assertStatus(400)->assertJsonPath('message', 'invalid links');
+        }
+        $this->assertSame(0, Contract::query()->whereNotNull('source_url')->count());
+        $this->putLinks($token, '{"links": {}}')->assertOk();
+
+        // Without example data there is nothing to link.
+        $this->demo('DELETE', $token)->assertOk();
+        $this->putLinks($token, '{"links": {"quotation-clubroom": "https://quotes.example.test/5"}}')->assertOk()->assertJsonPath('demo.present', false);
     }
 }

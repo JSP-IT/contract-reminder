@@ -19,6 +19,7 @@ Route::get('/suite/notifications', SuiteNotificationsController::class)->name('s
 Route::get('/suite/demo', [SuiteDemoController::class, 'show'])->name('suite.demo');
 Route::post('/suite/demo', [SuiteDemoController::class, 'store']);
 Route::delete('/suite/demo', [SuiteDemoController::class, 'destroy']);
+Route::put('/suite/demo/links', [SuiteDemoController::class, 'links'])->name('suite.demo.links');
 // Moving to another suite installation. The import takes a large body (see docker/apache.conf).
 Route::get('/suite/export', [SuiteTransferController::class, 'export'])->name('suite.export');
 Route::get('/suite/import', [SuiteTransferController::class, 'status'])->name('suite.import');

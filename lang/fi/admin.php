@@ -62,6 +62,7 @@ return [
         'mail' => 'Sähköpostin lähetys',
         'mail_intro' => 'Sähköposti määritetään ympäristömuuttujilla (MAIL_*), joten salasanoja ei tallenneta tietokantaan. Katso README.',
         'mail_not_configured' => 'Sähköpostia ei ole määritetty: viestit kirjoitetaan vain lokiin.',
+        'mail_isolated' => 'Eristetty tila on päällä: sovellus ei lähetä sähköpostia, eikä nyt erääntyviä muistutuksia lähetetä myöhemminkään. Määräajat näkyvät sovelluksessa tavalliseen tapaan.',
         'mailer' => 'Lähetystapa',
         'host' => 'SMTP-palvelin',
         'from' => 'Lähettäjä',
