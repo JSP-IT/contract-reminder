@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /**
- * POST /api/suite/contract-drafts: another app of JSP-IT Business Suite, such as Quotation Calculator for an accepted
+ * POST /api/suite/contract-drafts: another app of Business Suite, such as Quotation Calculator for an accepted
  * quotation, makes a contract draft here as the signed-in person. Editors and administrators only, as on the contract
  * form. The answer gives the draft's id and address, so that the other app can link to it, and the draft links back
  * to its source. See App\Drafts\ContractDrafts.

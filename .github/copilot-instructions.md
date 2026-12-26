@@ -1,7 +1,7 @@
 # Instructions for developers and AI agents
 
 Contract Reminder follows contracts, their notice deadlines and renewals, and reminds by email: Laravel 13 (PHP 8.4+) with
-Blade and Tailwind CSS, on SQLite or PostgreSQL. It is one of the JSP-IT Business Suite apps.
+Blade and Tailwind CSS, on SQLite or PostgreSQL. It is one of the Business Suite apps.
 
 ## Build and test
 

@@ -6,35 +6,34 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-26
+
 ### Added
 
 - **Isolated mode** for closed networks: with `ISOLATED_MODE=true` the app makes no outbound connections at all, whatever
-  the other settings say. Single sign-on, the features of the JSP-IT Business Suite and email are off, and people sign in
+  the other settings say. Single sign-on, the features of Business Suite and email are off, and people sign in
   with passwords. Administrators see a badge and the settings that are ignored. Reminders that become due while the mode
   is on are not sent later. Without the setting nothing changes.
 - If everyone has used single sign-on when isolated mode is turned on, an administrator gets a password with a code from
   the log of the server.
-- The example contracts of the suite open the right quotation, task and document in the other apps. This needs the next
-  version of JSP-IT Business Suite; add the example data again after updating.
+- The example contracts of the suite open the right quotation, task and document in the other apps. This needs Business Suite 0.19.0; add the example data again after updating.
 - **Only my tasks** in the suite's Today: the app tells which deadlines are of your own contracts.
-- Signing out of JSP-IT Business Suite, or of another of its apps, also ends the session in this app. This needs the next
-  version of the suite, or the back-channel logout URL in the provider's settings for the app.
+- Signing out of Business Suite, or of another of its apps, also ends the session in this app. This needs Business Suite 0.19.0, or the back-channel logout URL in the provider's settings for the app.
 - The README tells in which ways the app can be used and what it does together with the other JSP-IT apps.
 
 ### Changed
 
-- The link back to JSP-IT Business Suite is always first in the header and says *← Business Suite*, the name of the suite
+- The link back to Business Suite is always first in the header and says *← Business Suite*, the name of the suite
   in all the texts of the app now. On a narrow screen it is on a row of its own above the app's name.
-- In Finnish, this app and the others of JSP-IT Business Suite are called by their Finnish names everywhere, as here
+- In Finnish, this app and the others of Business Suite are called by their Finnish names everywhere, as here
   *Sopimusmuistuttaja*. Earlier the names were partly in English. This also goes for the emails and their sender, unless
   you have set a `MAIL_FROM_NAME` of your own.
 - Staff Manager and Timesheet are shown by these names, without *JSP-* in front.
 
 ### Fixed
 
-- The app follows the language chosen in JSP-IT Business Suite, from the first page on, and a language changed here changes
-  in the suite and its other apps too. Before, each app stayed in its own language. This needs the next version of the
-  suite.
+- The app follows the language chosen in Business Suite, from the first page on, and a language changed here changes
+  in the suite and its other apps too. Before, each app stayed in its own language. This needs Business Suite 0.19.0.
 - The header fits every screen from a small phone to a wide display; before, its end could be outside the screen. On a phone
   the language is chosen in the account menu. On a computer the pages are on a row of their own.
 - The start page no longer scrolls sideways on a phone; a wide table scrolls in its own card.
@@ -305,7 +304,8 @@ First release.
 - Docker image and Compose setup with a scheduler service; SQLite by default, PostgreSQL supported.
 - Sample data (`SEED_DEMO_DATA=true` or `php artisan db:seed`).
 
-[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.3...HEAD
+[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.3...v0.12.0
 [0.11.3]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.2...v0.11.3
 [0.11.2]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.0...v0.11.1

@@ -17,7 +17,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\Support\FakeOidcProvider;
 use Tests\TestCase;
 
-/** GET, POST and DELETE /api/suite/demo: the demo data of the JSP-IT Business Suite (integration contract 1). */
+/** GET, POST and DELETE /api/suite/demo: the demo data of the Business Suite (integration contract 1). */
 class SuiteDemoTest extends TestCase
 {
     use RefreshDatabase;

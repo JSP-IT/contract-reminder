@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Searches the directory of the app in SUITE_DIRECTORY_URL (GET /api/suite/directory, JSP-IT Business Suite
+ * Searches the directory of the app in SUITE_DIRECTORY_URL (GET /api/suite/directory, Business Suite
  * integration contract 1), normally Quotation Calculator's customers, from the server with the signed-in person's own
  * access token: 5 seconds at most, redirects are not followed. The other app applies the person's own role there. Its
  * answers are not trusted: the contract, the types and lengths are checked, entries that do not fit are left out, and

@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/JSP-IT/contract-reminder)](https://github.com/JSP-IT/contract-reminder/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Contract Reminder also works on its own, as described below.
+> **Part of [Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Contract Reminder also works on its own, as described below.
 
 A self-hosted **contract deadline and renewal tracker** for small and medium-sized businesses. Record your
 contracts with their partners, terms, renewal rules and notice periods, and Contract Reminder works out the
@@ -16,7 +16,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services or telemet
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.11.3.** The contracts' recurring payments, costs and income, go to the cash flow forecast of Cashflow Planner in the JSP-IT Business Suite. See the [changelog](CHANGELOG.md).
+> **Status: v0.12.0.** One language and one sign-out with the suite, and an isolated mode for closed networks. The contracts' recurring payments, costs and income, go to the cash flow forecast of Cashflow Planner in the Business Suite. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -33,7 +33,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services or telemet
 - [Email reminders](#email-reminders)
 - [Configuration](#configuration)
 - [Roles and permissions](#roles-and-permissions)
-- [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite)
+- [Single sign-on and Business Suite](#single-sign-on-and-business-suite)
 - [Architecture](#architecture)
 - [Security](#security)
 - [Backup and restore](#backup-and-restore)
@@ -76,7 +76,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services or telemet
   status shown back, deadline reminders in the suite's bell, the suite's notification count and
   administrators' messages in the header, the contracts' payments in Cashflow Planner's forecast, and moving all data
   to another installation for the
-  [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
+  [Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Finnish and English** user interface and emails; each user chooses their language.
 - **Dark theme**: follows the device's light or dark setting. Printed pages and emails stay light.
 - **Self-hosted**: one Docker image (web application and scheduler), SQLite by default, PostgreSQL supported.
@@ -130,7 +130,7 @@ Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the applic
 terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.11.3`, or `0.11` for the latest 0.11 release).
+`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.12.0`, or `0.12` for the latest 0.12 release).
 
 ### Sample data
 
@@ -151,7 +151,7 @@ the dashboard always shows overdue, current and upcoming deadlines. The data is 
 | `viewer@example.com` | Viewer | `demo-password` |
 
 Demo data is added only to an empty database (no contracts). Do not use it in production; to start over, run
-`docker compose down -v`, which **deletes all data**. In [JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite),
+`docker compose down -v`, which **deletes all data**. In [Business Suite](#single-sign-on-and-business-suite),
 an administrator can instead add marked demo data next to real data and remove it again from the suite.
 
 ### From a release
@@ -159,12 +159,12 @@ an administrator can instead add marked demo data next to real data and remove i
 Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
 server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
 
-1. Download `contract-reminder-v0.11.3.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+1. Download `contract-reminder-v0.12.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
    and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
 2. Extract it and prepare the application:
 
    ```bash
-   cd contract-reminder-v0.11.3
+   cd contract-reminder-v0.12.0
    cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
    php artisan key:generate
    touch database/database.sqlite
@@ -214,7 +214,7 @@ php artisan schedule:work          # in another terminal: sends the reminders
 
 ## Operating Modes and Deployment Options
 
-Contract Reminder works on its own, without JSP-IT Business Suite or any other service: one server with its own database
+Contract Reminder works on its own, without Business Suite or any other service: one server with its own database
 and accounts, and a browser for everyone. That is the default.
 
 | Mode | Support | In this app |
@@ -232,7 +232,7 @@ and accounts, and a browser for everyone. That is the default.
 | Needs a server | Yes, one of your own. A computer in the office network is enough. |
 | Internet | Not needed by the application. Email needs a mail server and single sign-on its provider; both can be in your own network. |
 | Local network | From the browsers to the server, and from the server to PostgreSQL if you use it |
-| Sign-in | Own accounts with passwords; [single sign-on](#single-sign-on-and-jsp-it-business-suite) next to them or instead of them |
+| Sign-in | Own accounts with passwords; [single sign-on](#single-sign-on-and-business-suite) next to them or instead of them |
 | Where the data is | In the database on your server. Signed contracts are only linked, never uploaded. |
 | Data this app owns | Contracts and drafts, their deadlines, partners, categories, the reminder history and its own users |
 | Synchronization | None. A task or a document is sent once, and its status is read from the other app. |
@@ -296,16 +296,16 @@ Every integration is optional and needs single sign-on. Without the settings not
 
 | Application | Integration | Data exchanged | Requirements |
 | --- | --- | --- | --- |
-| Quotation Calculator | [Contract draft](#single-sign-on-and-jsp-it-business-suite), to this app | An accepted quotation: title, number, customer, dates, value and a link | `SUITE_CONTRACT_URL` in Quotation Calculator |
+| Quotation Calculator | [Contract draft](#single-sign-on-and-business-suite), to this app | An accepted quotation: title, number, customer, dates, value and a link | `SUITE_CONTRACT_URL` in Quotation Calculator |
 | Quotation Calculator | [Partner details](#partners-from-other-apps), both ways | Name, business ID, contact person, email, phone and address, copied once | `SUITE_DIRECTORY_URL` in the app that searches |
 | Timesheet | Partner details, from this app | A partner's name, business ID and a link, for a project's customer | Timesheet's `SUITE_DIRECTORY_URL` set to this app |
 | Business Checklists, Employee Onboarding | [Deadline as a task](#deadlines-as-tasks-in-other-apps), from this app; its status back | Title, partner, due date, responsible person and a link; back: open, done or cancelled | `SUITE_TASK_URLS` |
 | Document Expiry Tracker | [Document to keep valid](#documents-in-document-expiry-tracker), from this app; its status back | Name, category, number, holder, expiry date, responsible person and a link; back: the expiry date and status | `SUITE_DOCUMENTS_URL` |
 | Cashflow Planner | [Expected payments](#payments-in-cashflow-planner), from this app | The contracts' payments: date, amount, VAT, partner and a link | `SUITE_CASHFLOW_URLS` in Cashflow Planner (server mode) |
 | Business Calendar, Meeting Minutes | Agenda, from this app | The contracts' deadlines: title, day and a link | `SUITE_AGENDA_URLS` in those apps |
-| JSP-IT Business Suite | Dashboard, from this app | Figures, today's deadlines and reminders for the bell | This app in the suite |
-| JSP-IT Business Suite | [Bell and messages](#notifications-and-messages-in-the-suite), to this app | The number of unread notifications and the administrators' messages | `SUITE_URL` |
-| JSP-IT Business Suite | Example data, export and import, both ways | Removable example records; all data as one JSON file for moving to another server | The `admin` role |
+| Business Suite | Dashboard, from this app | Figures, today's deadlines and reminders for the bell | This app in the suite |
+| Business Suite | [Bell and messages](#notifications-and-messages-in-the-suite), to this app | The number of unread notifications and the administrators' messages | `SUITE_URL` |
+| Business Suite | Example data, export and import, both ways | Removable example records; all data as one JSON file for moving to another server | The `admin` role |
 | Excel, LibreOffice | File, from this app | The filtered contract list as CSV | None: works in every mode |
 
 **From a sale to a contract**: a customer accepts a renovation in Quotation Calculator. One button makes the draft here,
@@ -426,12 +426,12 @@ All settings are environment variables (or `.env` lines). The most important one
 | `RUN_MIGRATIONS` | `true` | Docker: run database migrations at start-up. |
 | `HTTP_PORT` | `8080` | Compose: host port of the application. |
 | `ISOLATED_MODE` | `false` | From version 0.12.0: `true` stops every outbound connection, whatever the other settings say. See [Isolated mode](#isolated-mode). |
-| `OIDC_ISSUER` | *(none)* | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; the redirect addresses are built from `APP_URL`. See [Single sign-on](#single-sign-on-and-jsp-it-business-suite). |
+| `OIDC_ISSUER` | *(none)* | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; the redirect addresses are built from `APP_URL`. See [Single sign-on](#single-sign-on-and-business-suite). |
 | `OIDC_CLIENT_ID` | `contract-reminder` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | *(none)* | The client secret (or `OIDC_CLIENT_SECRET_FILE` with the path of a file that holds it). |
 | `OIDC_PROVIDER_NAME` | *(none)* | Name on the sign-in button, for example `Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, first-run setup and user and password management when single sign-on is on. |
-| `SUITE_URL` | *(none)* | Address of the JSP-IT Business Suite dashboard, linked from the header. With single sign-on it also turns on the [suite bar](#notifications-and-messages-in-the-suite). |
+| `SUITE_URL` | *(none)* | Address of the Business Suite dashboard, linked from the header. With single sign-on it also turns on the [suite bar](#notifications-and-messages-in-the-suite). |
 | `SUITE_INTERNAL_URL` | *(none)* | Address of the suite dashboard for calls from this server, for example `http://portal:8080` inside the suite's Compose network. Empty uses `SUITE_URL`. |
 | `SUITE_DIRECTORY_URL` | *(none)* | Internal address of the suite app whose customers the new partner form searches, normally Quotation Calculator (for example `http://quotation-calculator:8080`). Needs single sign-on. See [Partners from other apps](#partners-from-other-apps). |
 | `SUITE_TASK_URLS` | *(none)* | Internal addresses of the suite apps that take tasks, normally Business Checklists and Employee Onboarding, separated by commas (for example `http://checklists:3000,http://onboarding:8080`). Needs single sign-on. See [Deadlines as tasks in other apps](#deadlines-as-tasks-in-other-apps). |
@@ -454,10 +454,10 @@ out of lists, deadlines, the calendar, the dashboard and CSV exports for everyon
 The last active administrator cannot be demoted or deactivated in the user administration (roles that come from
 single sign-on are applied as they are).
 
-## Single sign-on and JSP-IT Business Suite
+## Single sign-on and Business Suite
 
 Contract Reminder can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any
-other standard provider. In [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
+other standard provider. In [Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
 you. What the apps then do together is in
 [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications); this section has the details.
 
@@ -495,7 +495,7 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   (OpenID Connect Back-Channel Logout, `POST /auth/oidc/backchannel-logout`), and the sessions that came from the same
   sign-in at the provider end here too: a page that is open leads to the sign-in at its next request. The person's other browsers and password sign-ins stay. If the app
   does not answer when the provider calls, the session ends after `SESSION_LIFETIME` minutes without use, as before.
-- **Language.** From version 0.12.0 the app is in the language the person has chosen in JSP-IT Business Suite, from the first
+- **Language.** From version 0.12.0 the app is in the language the person has chosen in Business Suite, from the first
   page on: the dashboard's links have it (`/auth/oidc/login?next=…&lang=fi`), and the
   [suite bar](#notifications-and-messages-in-the-suite) gives it to a page opened in another way. It is saved as the
   person's own language, which the reminder emails follow too. Changing the language here
@@ -744,12 +744,12 @@ app/
   Deadlines/        deadline rules (no database)
   Reminders/        reminder delivery
   Http/Controllers/ pages and actions        Policies/ permissions
-  Oidc/             single sign-on (OpenID Connect) and the JSP-IT Business Suite summary
+  Oidc/             single sign-on (OpenID Connect) and the Business Suite summary
   Directory/        search in another suite app's directory for the partner form
   Tasks/            deadlines as tasks in other suite apps, and their status
   Documents/        documents the contracts require, tracked in Document Expiry Tracker
-  Demo/             demo data of the JSP-IT Business Suite
-  Transfer/         export to and import from another JSP-IT Business Suite installation
+  Demo/             demo data of the Business Suite
+  Transfer/         export to and import from another Business Suite installation
   Models/ Enums/ Support/ (formatting, CSV, search)
 lang/fi, lang/en    translations
 resources/views     Blade templates          resources/css, resources/js

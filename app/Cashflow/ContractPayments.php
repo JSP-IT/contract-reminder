@@ -12,7 +12,7 @@ use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 
 /**
- * The payments that a contract's value brings, for the cash flow of JSP-IT Business Suite (GET /api/suite/cashflow).
+ * The payments that a contract's value brings, for the cash flow of Business Suite (GET /api/suite/cashflow).
  *
  * - A contract with a value and a value period pays the value on its start date and then every month, quarter or year
  *   on the same day of the month (31 January, 28/29 February, 31 March …); a one-time value is paid on the start date.

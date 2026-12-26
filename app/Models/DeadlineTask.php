@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A contract's deadline sent as a task to another app of JSP-IT Business Suite (see App\Tasks\SuiteTasks): one per
+ * A contract's deadline sent as a task to another app of Business Suite (see App\Tasks\SuiteTasks): one per
  * deadline and app. The task's title, address and status are what that app told; they are shown as plain text, and
  * the address only when it is an http or https address.
  *

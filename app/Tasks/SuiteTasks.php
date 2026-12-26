@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * A contract's deadlines as tasks in other apps of JSP-IT Business Suite (SUITE_TASK_URLS), such as a one-off checklist
+ * A contract's deadlines as tasks in other apps of Business Suite (SUITE_TASK_URLS), such as a one-off checklist
  * in Business Checklists or a task in an onboarding of Employee Onboarding, through their task endpoints (integration
  * contract 1): where a task can go (GET /api/suite/tasks/targets), sending it (POST /api/suite/tasks) and how it is
  * doing (GET /api/suite/tasks?ids=).
