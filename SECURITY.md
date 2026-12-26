@@ -56,6 +56,9 @@ through a single request.
   `SESSION_SECURE_COOKIE=true`), expiring after `SESSION_LIFETIME` minutes of inactivity. The session is
   regenerated at sign-in. Deactivating a user ends their sessions at their next request; changing a password
   signs the user out on their other devices.
+- **Sign-out at the provider:** `POST /auth/oidc/backchannel-logout` ends sessions that came from single sign-on. Only
+  the provider's signed logout token for the application's client is accepted, never an ID token or an access token. It
+  can end sessions but not read or start any, and password sessions are never touched.
 - **Authorization:** roles (viewer, editor, administrator) are checked on the server with policies and gates.
   Confidential contracts are visible only to administrators, their owner and their creator, and are filtered out
   of every list, the dashboard, the calendar, the deadline list, partner pages and CSV exports. There is always at

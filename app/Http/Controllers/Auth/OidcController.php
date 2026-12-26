@@ -11,6 +11,7 @@ use App\Oidc\PendingSignIn;
 use App\Oidc\ProviderUnavailable;
 use App\Oidc\SessionTokens;
 use App\Oidc\Settings;
+use App\Oidc\SignOnSessions;
 use App\Oidc\UserLinker;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -93,6 +94,7 @@ class OidcController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
         $request->session()->put(self::SESSION_ID_TOKEN, $idToken);
+        SignOnSessions::begin($request->session(), $idToken);
         // The person's own tokens for calls to other apps of the suite (the directory of Quotation Calculator) and to the
         // suite dashboard (the suite bar). Kept with every single sign-on, whichever of them is configured.
         SessionTokens::store($request->session(), $user, $tokens);

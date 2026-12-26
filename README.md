@@ -471,6 +471,8 @@ that were sent already are not sent again. See the
 Register Contract Reminder at the provider as a confidential client with:
 
 - redirect URI `APP_URL/auth/oidc/callback`, post-logout redirect URI `APP_URL/`;
+- back-channel logout URL `/auth/oidc/backchannel-logout` at an address of the app that the provider's server reaches, with
+  the session's id (`sid`) in the notice, if signing out elsewhere should end the sessions here (optional);
 - PKCE (`S256`) and the scopes `openid profile email`;
 - the person's roles for the client in the claim `resource_access.<client id>.roles` (Keycloak's client roles):
   `viewer`, `editor` or `admin`. With several roles the most privileged one counts.
@@ -488,7 +490,11 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   Contract Reminder. The sign-in page then goes straight to single sign-on, so a person already signed in to the
   provider gets in without a click. It stays, with its button, when it has a message to show, after signing out and
   if it sent the browser to single sign-on less than a minute ago.
-- **Signing out** also ends the session at the provider, which returns to the sign-in page with a notice.
+- **Signing out** also ends the session at the provider, which returns to the sign-in page with a notice. When the person
+  signs out of the suite or another of its apps, a provider that has the back-channel logout URL tells it to this app
+  (OpenID Connect Back-Channel Logout, `POST /auth/oidc/backchannel-logout`), and the sessions that came from the same
+  sign-in at the provider end here too: a page that is open leads to the sign-in at its next request. The person's other browsers and password sign-ins stay. If the app
+  does not answer when the provider calls, the session ends after `SESSION_LIFETIME` minutes without use, as before.
 - **Suite summary.** `GET /api/suite/summary` answers the suite dashboard with the numbers of overdue deadlines,
   notice periods ending within 30 days, deadlines within 30 days and active contracts, counted with the person's own
   permissions. It accepts only the provider's access tokens whose audience includes Contract Reminder's client. See

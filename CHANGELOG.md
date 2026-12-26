@@ -17,6 +17,8 @@ All notable changes to this project are documented in this file. The format is b
 - The example contracts of the suite open the right quotation, task and document in the other apps. This needs the next
   version of JSP-IT Business Suite; add the example data again after updating.
 - **Only mine** in the suite's Today: the app tells which deadlines are of your own contracts.
+- Signing out of JSP-IT Business Suite, or of another of its apps, also ends the session in this app. This needs the next
+  version of the suite, or the back-channel logout URL in the provider's settings for the app.
 - The README tells in which ways the app can be used and what it does together with the other JSP-IT apps.
 
 ### Changed
