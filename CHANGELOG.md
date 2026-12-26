@@ -6,6 +6,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **Isolated mode** for closed networks: with `ISOLATED_MODE=true` the app makes no outbound connections at all, whatever
+  the other settings say. Single sign-on, the features of the JSP-IT Business Suite and email are off, and people sign in
+  with passwords. Administrators see a badge and the settings that are ignored. Reminders that become due while the mode
+  is on are not sent later. Without the setting nothing changes.
+- If everyone has used single sign-on when isolated mode is turned on, an administrator gets a password with a code from
+  the log of the server.
+- The example contracts of the suite open the right quotation, task and document in the other apps. This needs the next
+  version of JSP-IT Business Suite; add the example data again after updating.
+- The README tells in which ways the app can be used and what it does together with the other JSP-IT apps.
+
 ## [0.11.3] - 2026-12-26
 
 ### Changed

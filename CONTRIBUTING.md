@@ -39,6 +39,9 @@ test.
 
 ## Guidelines
 
+The lasting rules of the app, for AI agents too, are in [.github/copilot-instructions.md](.github/copilot-instructions.md);
+[AGENTS.md](AGENTS.md) points there.
+
 - **Small, focused pull requests** with a clear description of the change and why it is needed.
 - **Deadline rules** belong in `app/Deadlines`, which has no database access. Add unit tests with hand-calculated
   dates, including month ends and leap years, and update [docs/deadlines.md](docs/deadlines.md) in the same pull
