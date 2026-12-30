@@ -24,10 +24,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $website
  * @property string|null $notes
  * @property bool $demo Added by the suite demo (see App\Demo\SuiteDemo).
- * @property string|null $source_app The suite app the details were copied from, such as quotation-calculator.
+ * @property string|null $source_app The suite app that has the same customer, such as customer-management: the partner was copied from it, came with its contract draft or was linked to it.
  * @property string|null $source_id The id of the record there, such as customer:12; null for partners copied before it was kept.
  * @property string|null $source_title The name of the record there.
- * @property string|null $source_url The address of the record there.
+ * @property string|null $source_url The address of the record there; null when only a contract draft told the record.
  */
 #[Fillable(['name', 'business_id', 'contact_person', 'email', 'phone', 'address', 'website', 'notes'])]
 class Partner extends Model
@@ -46,7 +46,7 @@ class Partner extends Model
         return $this->hasMany(Contract::class);
     }
 
-    /** Where the details were copied from, such as "Quotation Calculator: Northwind Oy", or null. */
+    /** The record in the other app, such as "Quotation Calculator: Northwind Oy", or null. */
     public function sourceText(): ?string
     {
         if ($this->source_app === null) {

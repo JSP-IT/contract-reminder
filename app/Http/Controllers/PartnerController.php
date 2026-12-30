@@ -40,7 +40,7 @@ class PartnerController extends Controller
         Gate::authorize('create', Partner::class);
 
         $partner = new Partner;
-        $lookup = mb_substr(trim((string) (is_string($request->query('lookup')) ? $request->query('lookup') : '')), 0, Directory::MAX_QUERY);
+        $lookup = self::lookup($request) ?? '';
         $answers = null;
         $found = null;
         $pick = $request->query('pick');
@@ -61,6 +61,14 @@ class PartnerController extends Controller
             'picked' => $found,
             'pickMissing' => $answers !== null && $answers->ok() !== [] && is_string($pick) && $found === null,
         ]);
+    }
+
+    /** The words of a search in the other apps' directories, or null when there is none. */
+    private static function lookup(Request $request): ?string
+    {
+        $lookup = $request->input('lookup');
+
+        return $request->has('lookup') ? mb_substr(trim(is_string($lookup) ? $lookup : ''), 0, Directory::MAX_QUERY) : null;
     }
 
     /** Fills in the partner (unsaved) with the details of the entry, and where they are from. */
@@ -137,6 +145,61 @@ class PartnerController extends Controller
         $partner->save();
 
         return redirect()->route('partners.show', $partner)->with('status', __('partners.updated'));
+    }
+
+    /**
+     * The page for linking a partner that is already here to the customer that it is in another app: the same search as
+     * on the form of a new partner. Nothing is asked from the other apps before the person searches.
+     */
+    public function link(Request $request, Partner $partner, Directory $directory): View|RedirectResponse
+    {
+        abort_unless(Directory::enabled(), 404);
+        Gate::authorize('update', $partner);
+        if ($partner->source_id !== null) {
+            return redirect()->route('partners.show', $partner)->with('error', __('partners.link.already'));
+        }
+        $lookup = self::lookup($request);
+
+        return view('partners.link', [
+            'partner' => $partner,
+            'lookup' => $lookup ?? mb_substr($partner->business_id ?: $partner->name, 0, Directory::MAX_QUERY),
+            'answers' => $lookup === null ? null : $directory->search($request, $lookup, app()->getLocale()),
+        ]);
+    }
+
+    /**
+     * Links the partner to the entry `pick` of the app `from`. The search is made again and the reference is taken from
+     * its answer, not from the browser. The partner's own details stay as they are. A link to a record is not replaced:
+     * it is removed first. A partner copied before the id was kept gets the whole link here.
+     */
+    public function storeLink(Request $request, Partner $partner, Directory $directory): RedirectResponse
+    {
+        abort_unless(Directory::enabled(), 404);
+        Gate::authorize('update', $partner);
+        $lookup = self::lookup($request) ?? '';
+        $from = $request->input('from');
+        $pick = $request->input('pick');
+        $result = is_string($from) && is_string($pick) ? $directory->search($request, $lookup, app()->getLocale())->with($from, $pick) : null;
+        $entry = $result?->find((string) $pick);
+        if ($result === null || $entry === null) {
+            return redirect()->route('partners.link', ['partner' => $partner, 'lookup' => $lookup])->with('error', __('partners.link.failed'));
+        }
+        // Someone else may have linked it while the other apps were asked.
+        if ($partner->refresh()->source_id !== null) {
+            return redirect()->route('partners.show', $partner)->with('error', __('partners.link.already'));
+        }
+        $partner->forceFill(['source_app' => $result->app, 'source_id' => $entry->id, 'source_title' => $entry->name, 'source_url' => $entry->url])->save();
+
+        return redirect()->route('partners.show', $partner)->with('status', __('partners.link.done', ['app' => $result->appName, 'name' => $entry->name]));
+    }
+
+    /** Removes the link to the other app, which is not asked or told. The partner's own details stay as they are. */
+    public function destroyLink(Partner $partner): RedirectResponse
+    {
+        Gate::authorize('update', $partner);
+        $partner->forceFill(['source_app' => null, 'source_id' => null, 'source_title' => null, 'source_url' => null])->save();
+
+        return redirect()->route('partners.show', $partner)->with('status', __('partners.link.removed'));
     }
 
     public function destroy(Partner $partner): RedirectResponse

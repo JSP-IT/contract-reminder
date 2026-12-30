@@ -85,11 +85,16 @@ class SuiteContractDraftController extends SuiteController
     /** @param array<string, mixed> $input */
     private function replay(Contract $contract, array $input): JsonResponse
     {
+        // The draft was made before the other app told the ids of its records: that alone is not another request.
         if ($contract->source_id === null && is_array($input['source'])) {
-            // The draft was made before the other app told the id of its record: that alone is not another request.
             unset($input['source']['id']);
         }
-        if (! hash_equals((string) $contract->idempotency_fingerprint, self::fingerprint($input))) {
+        $fingerprints = [self::fingerprint($input)];
+        if (is_array($input['partner'])) {
+            unset($input['partner']['app'], $input['partner']['id']);
+            $fingerprints[] = self::fingerprint($input);
+        }
+        if (! in_array($contract->idempotency_fingerprint, $fingerprints, true)) {
             return $this->problem(422, 'idempotency_key_reused');
         }
 
@@ -144,7 +149,7 @@ class SuiteContractDraftController extends SuiteController
      * partner page would not accept (an email address or phone number in another form) are left out rather than refused.
      *
      * @param  array<string, mixed>  $body
-     * @return array{title: string, reference: ?string, partner: array{name: string, business_id: ?string, contact_person: ?string, email: ?string, phone: ?string, address: ?string}|null, start_date: string, end_date: ?string, value: array{amount: string, currency: string, period: string}|null, notes: ?string, source: array{app: string, id?: string, title: ?string, url: ?string}|null}|null
+     * @return array{title: string, reference: ?string, partner: array{name: string, business_id: ?string, contact_person: ?string, email: ?string, phone: ?string, address: ?string, app?: string, id?: string}|null, start_date: string, end_date: ?string, value: array{amount: string, currency: string, period: string}|null, notes: ?string, source: array{app: string, id?: string, title: ?string, url: ?string}|null}|null
      */
     private function input(array $body): ?array
     {
@@ -177,7 +182,7 @@ class SuiteContractDraftController extends SuiteController
         ];
     }
 
-    /** @return array{name: string, business_id: ?string, contact_person: ?string, email: ?string, phone: ?string, address: ?string}|null */
+    /** @return array{name: string, business_id: ?string, contact_person: ?string, email: ?string, phone: ?string, address: ?string, app?: string, id?: string}|null The app and id only when they were given. */
     private function partner(mixed $partner): ?array
     {
         if ($partner === null) {
@@ -195,6 +200,14 @@ class SuiteContractDraftController extends SuiteController
         $email = $this->text($partner, 'email', 255, oneLine: true, path: 'partner.');
         $phone = $this->text($partner, 'phone', 50, oneLine: true, path: 'partner.');
         $address = $this->text($partner, 'address', 500, path: 'partner.');
+        $app = $this->appId($partner, 'partner.');
+        $id = $this->recordId($partner, 'partner.');
+        // The two tell the record together: one without the other is a mistake.
+        foreach (['app' => 'id', 'id' => 'app'] as $given => $missing) {
+            if (isset($partner[$given]) && ! isset($partner[$missing])) {
+                $this->fail('partner.'.$missing, $this->issue('required'));
+            }
+        }
         if ($name === null) {
             return null;
         }
@@ -206,6 +219,7 @@ class SuiteContractDraftController extends SuiteController
             'email' => $email !== null && filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : null,
             'phone' => $phone !== null && preg_match('/^[0-9 +()\-.\/]*$/', $phone) === 1 ? $phone : null,
             'address' => $address,
+            ...($app === null || $id === null ? [] : ['app' => $app, 'id' => $id]),
         ];
     }
 
@@ -254,16 +268,11 @@ class SuiteContractDraftController extends SuiteController
             return null;
         }
         $source = (array) $source;
-        $app = $source['app'] ?? null;
-        if (! is_string($app) || preg_match('/^[a-z0-9-]{1,40}$/', $app) !== 1) {
+        if (! isset($source['app'])) {
             $this->fail('source.app', $this->issue('app'));
-            $app = null;
         }
-        $id = $source['id'] ?? null;
-        if ($id !== null && (! is_string($id) || preg_match(self::KEY, $id) !== 1)) {
-            $this->fail('source.id', $this->issue('key'));
-            $id = null;
-        }
+        $app = $this->appId($source, 'source.');
+        $id = $this->recordId($source, 'source.');
         $title = $this->text($source, 'title', 200, oneLine: true, path: 'source.');
         $url = $source['url'] ?? null;
         if ($url !== null && (! is_string($url) || ! self::webAddress($url))) {
@@ -272,6 +281,40 @@ class SuiteContractDraftController extends SuiteController
         }
 
         return $app === null ? null : ['app' => $app, ...($id === null ? [] : ['id' => $id]), 'title' => $title, 'url' => $url];
+    }
+
+    /**
+     * The app of a reference, or null when missing or (with an issue) not valid.
+     *
+     * @param  array<string, mixed>  $reference
+     */
+    private function appId(array $reference, string $path): ?string
+    {
+        $app = $reference['app'] ?? null;
+        if ($app !== null && (! is_string($app) || preg_match('/^[a-z0-9-]{1,40}$/', $app) !== 1)) {
+            $this->fail($path.'app', $this->issue('app'));
+
+            return null;
+        }
+
+        return $app;
+    }
+
+    /**
+     * The id of a record in the app of a reference, or null when missing or (with an issue) not valid.
+     *
+     * @param  array<string, mixed>  $reference
+     */
+    private function recordId(array $reference, string $path): ?string
+    {
+        $id = $reference['id'] ?? null;
+        if ($id !== null && (! is_string($id) || preg_match(self::KEY, $id) !== 1)) {
+            $this->fail($path.'id', $this->issue('key'));
+
+            return null;
+        }
+
+        return $id;
     }
 
     /** An absolute http or https address of at most 500 characters. */

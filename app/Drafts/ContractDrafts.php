@@ -8,6 +8,7 @@ use App\Enums\ValueDirection;
 use App\Models\Contract;
 use App\Models\Partner;
 use App\Models\User;
+use App\Oidc\Settings;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -31,7 +32,7 @@ final class ContractDrafts
      * Makes the draft and its partner in one transaction. A draft with an end date is a fixed-term contract, one
      * without an end date an indefinite one; the person sets the real renewal terms before activating it.
      *
-     * @param  array{title: string, reference: ?string, partner: array{name: string, business_id: ?string, contact_person: ?string, email: ?string, phone: ?string, address: ?string}|null, start_date: string, end_date: ?string, value: array{amount: string, currency: string, period: string}|null, notes: ?string, source: array{app: string, id?: string, title: ?string, url: ?string}|null}  $input
+     * @param  array{title: string, reference: ?string, partner: array{name: string, business_id: ?string, contact_person: ?string, email: ?string, phone: ?string, address: ?string, app?: string, id?: string}|null, start_date: string, end_date: ?string, value: array{amount: string, currency: string, period: string}|null, notes: ?string, source: array{app: string, id?: string, title: ?string, url: ?string}|null}  $input
      */
     public function create(User $caller, array $input, ?string $key, ?string $fingerprint): Contract
     {
@@ -70,26 +71,43 @@ final class ContractDrafts
     }
 
     /**
-     * The partner for the other party: the first partner (by id) with the same business ID, compared without spaces
-     * and case; otherwise the first partner with the same name, compared without case and extra spaces, whose business
-     * ID is empty or the same; otherwise a new partner with the details. Partners of the example data are never used.
+     * The partner for the other party: the first partner (by id) that is linked to the same record of the other app;
+     * otherwise the first one with the same business ID, compared without spaces and case; otherwise the first partner with the same name, compared without case and extra spaces, whose business
+     * ID is empty or the same; otherwise a new partner with the details, linked to the record. A found partner stays as
+     * it is, without a link too. Partners of the example data are never used.
      *
-     * @param  array{name: string, business_id: ?string, contact_person: ?string, email: ?string, phone: ?string, address: ?string}  $details
+     * @param  array{name: string, business_id: ?string, contact_person: ?string, email: ?string, phone: ?string, address: ?string, app?: string, id?: string}  $details
      */
     public function partner(array $details): Partner
     {
         $businessId = Partner::businessIdKey($details['business_id']);
         $name = self::name($details['name']);
-        $partners = Partner::query()->where('demo', false)->orderBy('id')->get(['id', 'name', 'business_id']);
+        $partners = Partner::query()->where('demo', false)->orderBy('id')->get(['id', 'name', 'business_id', 'source_app', 'source_id']);
+        $app = $details['app'] ?? null;
+        $id = $details['id'] ?? null;
+        unset($details['app'], $details['id']);
+        $own = null;
+        if ($id !== null && $app === Settings::clientId()) {
+            // The other app copied its customer from a partner here (GET /api/suite/directory): the partner itself.
+            $own = $partners->first(fn (Partner $p) => 'partner:'.$p->id === $id);
+            $app = $id = null;
+        }
 
-        $match = ($businessId === '' ? null : $partners->first(fn (Partner $p) => Partner::businessIdKey($p->business_id) === $businessId))
+        $match = $own ?? ($id === null ? null : $partners->first(fn (Partner $p) => $p->source_app === $app && $p->source_id === $id))
+            ?? ($businessId === '' ? null : $partners->first(fn (Partner $p) => Partner::businessIdKey($p->business_id) === $businessId))
             ?? $partners->first(fn (Partner $p) => self::name($p->name) === $name
                 && in_array(Partner::businessIdKey($p->business_id), ['', $businessId], true));
         if ($match !== null) {
             return Partner::query()->findOrFail($match->id);
         }
 
-        return Partner::query()->create($details);
+        $partner = new Partner($details);
+        if ($id !== null) {
+            $partner->forceFill(['source_app' => $app, 'source_id' => $id, 'source_title' => $details['name']]);
+        }
+        $partner->save();
+
+        return $partner;
     }
 
     private static function name(string $value): string

@@ -226,6 +226,85 @@ class SuiteContractDraftTest extends TestCase
         $this->assertSame(6, Partner::query()->count());
     }
 
+    public function test_a_partner_with_the_reference_is_used_first_and_a_new_partner_keeps_it(): void
+    {
+        $this->install();
+        $token = $this->tokenFor($this->editor());
+        $reference = ['app' => 'customer-management', 'id' => 'customer:12'];
+        $details = ['name' => 'Example Customer Ltd', 'businessId' => '1234567-8'];
+        $partnerOf = fn (array $partner): ?Partner => $this->draftOf($this->send($token, $this->body(['partner' => $partner]))->assertCreated())->partner;
+        $sourceOf = fn (?Partner $p): array => [$p?->source_app, $p?->source_id, $p?->source_title, $p?->source_url];
+
+        // Found by the business ID or the name: the partner is used as it is and gets no link.
+        $byId = Partner::factory()->create(['name' => 'Customer Old Name Oy', 'business_id' => '1234567-8']);
+        $byName = Partner::factory()->create(['name' => 'Kahvila Pikkukuppi', 'business_id' => null]);
+        $before = [$byId->fresh()?->getAttributes(), $byName->fresh()?->getAttributes()];
+        $this->travel(5)->seconds();
+        $this->assertSame($byId->id, $partnerOf($details + $reference)?->id);
+        $this->assertSame($byName->id, $partnerOf(['name' => 'Kahvila Pikkukuppi'] + $reference)?->id);
+        $this->assertSame($before, [$byId->fresh()?->getAttributes(), $byName->fresh()?->getAttributes()]);
+
+        // The partner with the reference wins, also when the business ID and the name are those of others.
+        $linked = Partner::factory()->create(['name' => 'Linked Oy', 'business_id' => '7654321-0']);
+        $linked->forceFill(['source_app' => 'customer-management', 'source_id' => 'customer:12', 'source_title' => 'Linked Oy', 'source_url' => 'https://customers.example.test/customers/12'])->save();
+        $attributes = $linked->fresh()?->getAttributes();
+        $this->travel(5)->seconds();
+        $this->assertSame($linked->id, $partnerOf($details + $reference)?->id);
+        $this->assertSame($attributes, $linked->fresh()?->getAttributes());
+
+        // The same id in another app is another customer, and example data is not used.
+        $this->assertSame($byId->id, $partnerOf($details + ['app' => 'quotation-calculator', 'id' => 'customer:12'])?->id);
+        $demo = Partner::factory()->create(['name' => 'Demo Oy']);
+        $demo->forceFill(['demo' => true, 'source_app' => 'customer-management', 'source_id' => 'customer:99'])->save();
+        $new = $partnerOf(['name' => 'Brand New Oy', 'app' => 'customer-management', 'id' => 'customer:99']);
+        $this->assertNotSame($demo->id, $new?->id);
+        $this->assertSame(['customer-management', 'customer:99', 'Brand New Oy', null], $sourceOf($new));
+
+        // Next time the new partner is found by the reference alone.
+        $this->assertSame($new?->id, $partnerOf(['name' => 'Renamed Oy', 'businessId' => '3333333-3', 'app' => 'customer-management', 'id' => 'customer:99'])?->id);
+        $this->assertSame([null, null, null, null], $sourceOf($partnerOf(['name' => 'Without Reference Oy', 'app' => null, 'id' => null])));
+
+        // The new partner's page works without an address in the other app.
+        $this->actingAs($this->viewer())->get(route('partners.show', $new))->assertOk()->assertSee('data-partner-source', false)->assertSee('Brand New Oy');
+    }
+
+    public function test_a_reference_to_a_partner_here_is_that_partner(): void
+    {
+        $this->install();
+        $token = $this->tokenFor($this->editor());
+        $own = Partner::factory()->create(['name' => 'Our Partner Oy', 'business_id' => null]);
+
+        // The other app copied its customer from this app's directory.
+        $draft = $this->draftOf($this->send($token, $this->body(['partner' => ['name' => 'Other Name Oy', 'app' => self::CLIENT_ID, 'id' => 'partner:'.$own->id]]))->assertCreated());
+        $this->assertSame($own->id, $draft->partner_id);
+        // One that is not here any more gives a new partner, which is not linked to this app itself.
+        $draft = $this->draftOf($this->send($token, $this->body(['partner' => ['name' => 'Gone Oy', 'app' => self::CLIENT_ID, 'id' => 'partner:9999']]))->assertCreated());
+        $this->assertSame(['Gone Oy', null, null], [$draft->partner?->name, $draft->partner?->source_app, $draft->partner?->source_id]);
+    }
+
+    public function test_a_retry_that_only_adds_the_reference_of_the_partner_finds_the_draft(): void
+    {
+        $this->install();
+        $token = $this->tokenFor($this->editor());
+        $partner = $this->body()['partner'];
+        $with = fn (string $id, array $more = []): array => $this->body($more + ['partner' => $partner + ['app' => 'customer-management', 'id' => $id]]);
+
+        // A request of a version that did not tell the reference, then the same with it, with and without the source's id.
+        $first = $this->send($token, $this->body(), self::KEY)->assertCreated()->json('draft.id');
+        $sourceId = ['source' => self::SOURCE + ['id' => 'quote:42']];
+        foreach ([$with('customer:12'), $this->body($sourceId), $with('customer:12', $sourceId)] as $body) {
+            $this->send($token, $body, self::KEY)->assertOk()->assertHeader('Idempotent-Replayed', 'true')->assertJsonPath('draft.id', $first);
+        }
+        $this->send($token, $with('customer:12', ['title' => 'Another']), self::KEY)->assertStatus(422);
+        $this->assertNull(Partner::query()->sole()->source_id, 'A retry changes nothing.');
+
+        // A request made with the reference: another customer is another request.
+        $this->send($token, $with('customer:12', $sourceId), 'another-key')->assertCreated();
+        $this->send($token, $with('customer:12', $sourceId), 'another-key')->assertOk();
+        $this->send($token, $with('customer:13', $sourceId), 'another-key')->assertStatus(422)->assertJsonPath('error', 'idempotency_key_reused');
+        $this->assertSame([2, 1], [Contract::query()->count(), Partner::query()->count()]);
+    }
+
     public function test_partner_details_that_the_partner_page_would_refuse_are_left_out(): void
     {
         $this->install();
@@ -293,6 +372,10 @@ class SuiteContractDraftTest extends TestCase
             'partner' => [['partner' => 'Example Customer Ltd']],
             'partner.name' => [['partner' => ['businessId' => '1234567-8']], ['partner' => ['name' => str_repeat('n', 201)]]],
             'partner.businessId' => [['partner' => ['name' => 'X', 'businessId' => str_repeat('1', 51)]]],
+            'partner.app' => [['partner' => ['name' => 'X', 'id' => 'customer:12']], ['partner' => ['name' => 'X', 'app' => 'Customer Management', 'id' => 'customer:12']],
+                ['partner' => ['name' => 'X', 'app' => 42, 'id' => 'customer:12']], ['partner' => ['name' => 'X', 'app' => null, 'id' => 'customer:12']]],
+            'partner.id' => [['partner' => ['name' => 'X', 'app' => 'customer-management']], ['partner' => ['name' => 'X', 'app' => 'customer-management', 'id' => 'customer 12']],
+                ['partner' => ['name' => 'X', 'app' => 'customer-management', 'id' => str_repeat('1', 81)]], ['partner' => ['name' => 'X', 'app' => 'customer-management', 'id' => 12]]],
             'value' => [['value' => '12500.00']],
             'value.amount' => [['value' => ['amount' => 12500, 'currency' => 'EUR']], ['value' => ['amount' => '12500,00', 'currency' => 'EUR']],
                 ['value' => ['amount' => '1.005', 'currency' => 'EUR']], ['value' => ['amount' => '-1.00', 'currency' => 'EUR']], ['value' => ['amount' => '1e3', 'currency' => 'EUR']]],

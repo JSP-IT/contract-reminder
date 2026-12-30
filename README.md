@@ -438,7 +438,7 @@ All settings are environment variables (or `.env` lines). The most important one
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, first-run setup and user and password management when single sign-on is on. |
 | `SUITE_URL` | *(none)* | Address of the Business Suite dashboard, linked from the header. With single sign-on it also turns on the [suite bar](#notifications-and-messages-in-the-suite). |
 | `SUITE_INTERNAL_URL` | *(none)* | Address of the suite dashboard for calls from this server, for example `http://portal:8080` inside the suite's Compose network. Empty uses `SUITE_URL`. |
-| `SUITE_DIRECTORY_URL` | *(none)* | Internal addresses of the suite apps whose customers the new partner form searches, normally Quotation Calculator, separated by commas (for example `http://customers:8080,http://quotation-calculator:8080`). One address works as before. Needs single sign-on. See [Partners from other apps](#partners-from-other-apps). |
+| `SUITE_DIRECTORY_URL` | *(none)* | Internal addresses of the suite apps whose customers the new partner form and the linking of a partner search, normally Quotation Calculator, separated by commas (for example `http://customers:8080,http://quotation-calculator:8080`). One address works as before. Needs single sign-on. See [Partners from other apps](#partners-from-other-apps). |
 | `SUITE_TASK_URLS` | *(none)* | Internal addresses of the suite apps that take tasks, normally Business Checklists and Employee Onboarding, separated by commas (for example `http://checklists:3000,http://onboarding:8080`). Needs single sign-on. See [Deadlines as tasks in other apps](#deadlines-as-tasks-in-other-apps). |
 | `SUITE_DOCUMENTS_URL` | *(none)* | Internal address of the suite app that tracks documents' expiry, normally Document Expiry Tracker (for example `http://documents:8080`). Needs single sign-on. See [Documents in Document Expiry Tracker](#documents-in-document-expiry-tracker). |
 
@@ -572,9 +572,12 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   (`amount` as a decimal string such as `"12500.00"`, `currency` such as `"EUR"` and `period`: `one_time`,
   `monthly`, `quarterly` or `annual`), `notes` and `source` (`app`, `title`, `url`: the record there, and optionally its
   `id` there, such as `quote:42`, which the [cash flow](#payments-in-cashflow-planner) gives on). The value of a
-  draft is income, as the partner is a customer; the person can change that before activating it. An existing partner is
-  used when one has the same business ID, or the same name and no other business ID; otherwise a new partner is
-  added. An existing partner is never changed, and demo partners are never used. The draft is owned by the person
+  draft is income, as the partner is a customer; the person can change that before activating it. `partner` can also
+  have `app` and `id` together, the customer's record in the directory (such as `customer-management` and
+  `customer:12`). An existing partner that is linked to that record is used first, then one with the same business ID,
+  then one with the same name and no other business ID; otherwise a new partner is added, linked to the record. An
+  existing partner is never changed, not even to add the link, and demo partners are never used. `contract-reminder` and
+  `partner:3` mean the partner here that the other app's customer was copied from. The draft is owned by the person
   who sent the request. It answers 201 with
   `{"contract": 1, "app": "contract-reminder", "draft": {"id": "contract:12", "title": …, "status": "draft", "url": …, "partner": {"id": "partner:3", "name": …}}}`,
   where `url` is the contract's page (`PUBLIC_URL`). With an `Idempotency-Key` header (1 to 80 letters, digits and
@@ -594,9 +597,9 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
 - **Records of a customer.** `GET /api/suite/customer-records?customer=<id>&businessId=<business ID>&limit=<1-50>` (any
   role, with the same tokens) lists the contracts of a customer of Customer Management, for the customer's page there:
   `{"contract": 1, "app": "contract-reminder", "name": "Contract Reminder", "total": 1, "items": [{"id": "contract:12", "kind": "contract", "title": …, "status": "active", "statusText": "Active", "date": "2026-12-14", "url": …}]}`.
-  `customer` (required, such as `customer:12`) finds the partners that were copied from that customer, and
-  `businessId` (at most 50 characters) those with the same business ID, compared without spaces and case. A name alone
-  is never enough. Only the contracts that the person sees here are given and counted in `total`, so nobody learns of a
+  `customer` (required, such as `customer:12`) finds the partners that are linked to that customer (copied from it,
+  linked on their page or added with a contract draft), and `businessId` (at most 50 characters) those with the same
+  business ID, compared without spaces and case. A name alone is never enough. Only the contracts that the person sees here are given and counted in `total`, so nobody learns of a
   confidential contract of others. `date` is the start date, the newest are first, `status` is `draft`, `active`, `notice_given`,
   `ended` or `archived` and there are no amounts. `limit` defaults to 20. An invalid value gives 400
   `{"error": "validation", "message": …}`.
@@ -674,7 +677,7 @@ With `SUITE_DIRECTORY_URL` set to the internal address of Quotation Calculator (
 directory), the new partner form has **Find in another app**. A search asks that app's `GET /api/suite/directory`
 from the server with the signed-in person's own access token, so they see only what their role there allows. **Use
 these details** fills in the form (an email address or phone number that the form would not accept is left out),
-and the saved partner shows **Copied from** with a link to the customer there. The details are copied once; later
+and the saved partner shows **In another app** with a link to the customer there. The details are copied once; later
 changes in either app stay in that app.
 
 `SUITE_DIRECTORY_URL` can have several addresses separated by commas, for example Customer Management (not released yet)
@@ -684,7 +687,15 @@ When one of them does not answer, the form tells so and shows what the others ha
 The partner keeps the customer's id in the other app beside the copied name and link. With it, **Get the current
 details** on the partner's page opens the form filled in with what the other app has now, and tells which details differ,
 and if the customer has been archived there or combined with another. Nothing changes before you save. Partners that were
-copied with version 0.12.0 or older have no id and do not have the button.
+copied with version 0.12.0 or older have no id and do not have the button before they are linked.
+
+**Link to a customer in another app** on the partner's page links a partner that is already here, for example one that
+was typed in. It makes the same search, and **Link** adds only the link: the partner's own details do not change. The
+server takes the link from the other app's answer, not from the browser. A linked partner has **Get the current
+details**, and its contracts are found by the customer's id for the customer's page in Customer Management. **Remove the
+link** takes the link off after a confirmation; the details stay, and nothing changes in the other app. Another
+customer can be linked after that. Both are for editors and administrators, who may edit partners. A link can be removed
+also without `SUITE_DIRECTORY_URL`.
 
 - The search needs single sign-on: the person's access and refresh tokens are kept in the server-side session
   (stored encrypted in the database), refreshed when needed and never sent to the browser. After a password sign-in,
