@@ -31,7 +31,7 @@ final class ContractDrafts
      * Makes the draft and its partner in one transaction. A draft with an end date is a fixed-term contract, one
      * without an end date an indefinite one; the person sets the real renewal terms before activating it.
      *
-     * @param  array{title: string, reference: ?string, partner: array{name: string, business_id: ?string, contact_person: ?string, email: ?string, phone: ?string, address: ?string}|null, start_date: string, end_date: ?string, value: array{amount: string, currency: string, period: string}|null, notes: ?string, source: array{app: string, title: ?string, url: ?string}|null}  $input
+     * @param  array{title: string, reference: ?string, partner: array{name: string, business_id: ?string, contact_person: ?string, email: ?string, phone: ?string, address: ?string}|null, start_date: string, end_date: ?string, value: array{amount: string, currency: string, period: string}|null, notes: ?string, source: array{app: string, id?: string, title: ?string, url: ?string}|null}  $input
      */
     public function create(User $caller, array $input, ?string $key, ?string $fingerprint): Contract
     {
@@ -57,6 +57,7 @@ final class ContractDrafts
             $contract->forceFill([
                 'created_by' => $caller->id,
                 'source_app' => $input['source']['app'] ?? null,
+                'source_id' => $input['source']['id'] ?? null,
                 'source_title' => $input['source']['title'] ?? null,
                 'source_url' => $input['source']['url'] ?? null,
                 'idempotency_key' => $key,
@@ -77,23 +78,18 @@ final class ContractDrafts
      */
     public function partner(array $details): Partner
     {
-        $businessId = self::businessId($details['business_id']);
+        $businessId = Partner::businessIdKey($details['business_id']);
         $name = self::name($details['name']);
         $partners = Partner::query()->where('demo', false)->orderBy('id')->get(['id', 'name', 'business_id']);
 
-        $match = ($businessId === '' ? null : $partners->first(fn (Partner $p) => self::businessId($p->business_id) === $businessId))
+        $match = ($businessId === '' ? null : $partners->first(fn (Partner $p) => Partner::businessIdKey($p->business_id) === $businessId))
             ?? $partners->first(fn (Partner $p) => self::name($p->name) === $name
-                && in_array(self::businessId($p->business_id), ['', $businessId], true));
+                && in_array(Partner::businessIdKey($p->business_id), ['', $businessId], true));
         if ($match !== null) {
             return Partner::query()->findOrFail($match->id);
         }
 
         return Partner::query()->create($details);
-    }
-
-    private static function businessId(?string $value): string
-    {
-        return mb_strtolower((string) preg_replace('/\s+/u', '', (string) $value));
     }
 
     private static function name(string $value): string

@@ -29,13 +29,31 @@ return [
         'use_named' => 'Use these details: :name',
         'filled' => 'Details filled in from :app. Check them and save.',
         'gone' => 'The chosen entry was not found any more. Search again.',
-        'sign_in' => 'The other app did not accept your sign-in. Sign in again; if that does not help, ask your administrator for access to it.',
         'sign_in_link' => 'Sign in again',
         'retry' => 'Try again',
+        'partial' => [
+            'sign_in' => 'One of the apps did not accept your sign-in, so its results are missing. Sign in again; if that does not help, ask your administrator for access to it.',
+            'unreachable' => 'One of the apps is not reachable right now, so its results are missing. You can use what the others have, or try again in a moment.',
+        ],
         'errors' => [
+            'sign_in' => 'The other app did not accept your sign-in. Sign in again; if that does not help, ask your administrator for access to it.',
             'forbidden' => 'You have no access to the other app. Ask your administrator.',
             'unsupported' => 'The other app does not offer its details to other apps.',
             'unreachable' => 'The other app is not reachable right now. Try again in a moment, or fill in the details yourself.',
+        ],
+    ],
+    'current' => [
+        'check' => 'Get the current details',
+        'changed' => 'These details are different in :app now and are filled in below: :fields. Nothing changes here before you save.',
+        'same' => 'The details are the same in :app.',
+        'archived' => 'This customer has been archived in :app.',
+        'merged' => 'This customer has been combined with another in :app: :name. The link leads there when you save.',
+        'errors' => [
+            'sign_in' => ':app did not accept your sign-in. Sign in again; if that does not help, ask your administrator for access to it.',
+            'forbidden' => 'You have no access to :app. Ask your administrator. The details here have not changed.',
+            'unsupported' => 'The current details are not available from :app. The details here have not changed.',
+            'unreachable' => ':app is not reachable right now. Try again in a moment. The details here have not changed.',
+            'gone' => ':app no longer has this customer, or you may not see it. The details here have not changed.',
         ],
     ],
     'fields' => [

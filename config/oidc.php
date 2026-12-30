@@ -40,9 +40,10 @@ return [
     // SUITE_URL.
     'suite_internal_url' => rtrim(trim((string) env('SUITE_INTERNAL_URL', '')), '/'),
 
-    // Internal address of the suite app whose directory the new-partner form searches, normally Quotation Calculator,
-    // e.g. http://quotes:8080. Works with single sign-on only; empty hides the search.
-    'directory_url' => rtrim(trim((string) env('SUITE_DIRECTORY_URL', '')), '/'),
+    // Internal addresses of the suite apps whose directories the new-partner form searches, normally Customer Management
+    // and Quotation Calculator, separated by commas, e.g. http://customers:8080,http://quotes:8080. The results are shown
+    // in this order. Works with single sign-on only; empty hides the search.
+    'directory_url' => trim((string) env('SUITE_DIRECTORY_URL', '')),
 
     // Internal addresses of the suite apps that take tasks (GET and POST /api/suite/tasks), normally Business
     // Checklists and Employee Onboarding, separated by commas, e.g. http://checklists:3000,http://onboarding:8080.

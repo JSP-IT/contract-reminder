@@ -29,6 +29,9 @@
                         @else
                             {{ $partner->sourceText() }}
                         @endif
+                        @if ($partner->source_id !== null && \App\Directory\Directory::enabled() && auth()->user()->can('update', $partner))
+                            <a href="{{ route('partners.edit', ['partner' => $partner, 'current' => 1]) }}" class="btn btn-secondary btn-sm mt-2" data-partner-current>{{ __('partners.current.check') }}</a>
+                        @endif
                     </dd>
                 @endif
             </dl>

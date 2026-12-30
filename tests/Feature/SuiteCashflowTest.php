@@ -384,4 +384,31 @@ class SuiteCashflowTest extends TestCase
         $this->assertSame('ending', $activated['contract:'.$made->id.':2026-05-01']['status'], 'It ends inside the range.');
         $this->assertSame(array_diff_key($items['contract:'.$made->id.':2026-05-01'], ['status' => 0]), array_diff_key($activated['contract:'.$made->id.':2026-05-01'], ['status' => 0]));
     }
+
+    public function test_a_contract_made_from_a_record_of_another_app_tells_it_by_id(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        $make = function (array $source): Contract {
+            $contract = $this->monthly()->fixedUntil('2026-04-30')->create(['start_date' => '2026-03-01']);
+            $contract->forceFill($source)->save();
+
+            return $contract;
+        };
+        $quote = ['source_app' => 'quotation-calculator', 'source_title' => 'Q-2026-0042', 'source_url' => 'https://quotes.example.com/quotes/42'];
+        $withId = $make($quote + ['source_id' => 'quote:42']);
+        $withKey = $make($quote + ['idempotency_key' => 'quotation-calculator:quote:43:contract']);
+        $unknown = $make($quote + ['idempotency_key' => 'some-key']);
+        $otherKey = $make($quote + ['idempotency_key' => 'other-app:quote:44:contract']);
+        $own = $make([]);
+
+        $items = collect($this->cashflow($this->token())->assertOk()->json('items'));
+        $origins = fn (Contract $contract) => $items->where('source', 'contract:'.$contract->id)->map(fn (array $item) => $item['origin'] ?? 'none')->unique()->values()->all();
+
+        $this->assertCount(10, $items);
+        $this->assertSame([['app' => 'quotation-calculator', 'source' => 'quote:42']], $origins($withId), 'Every payment of the contract has it.');
+        $this->assertSame([['app' => 'quotation-calculator', 'source' => 'quote:43']], $origins($withKey));
+        foreach ([$unknown, $otherKey, $own] as $contract) {
+            $this->assertSame(['none'], $origins($contract), 'It is not guessed from a title or an address.');
+        }
+    }
 }

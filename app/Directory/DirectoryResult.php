@@ -19,6 +19,9 @@ final readonly class DirectoryResult
     /** The other app did not answer, or answered something else than a directory. */
     public const UNREACHABLE = 'unreachable';
 
+    /** The other app has no such record any more, or the person may not see it. */
+    public const GONE = 'gone';
+
     /** @param list<DirectoryEntry> $entries */
     public function __construct(public string $state, public string $app = '', public string $appName = '', public array $entries = []) {}
 

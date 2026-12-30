@@ -6,6 +6,20 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **Customers of several apps in the partner form**: `SUITE_DIRECTORY_URL` can have several addresses separated by commas,
+  for example Customer Management and Quotation Calculator. The results are shown by app, and an app that does not answer
+  does not hide the others. One address works as before.
+- A partner that was copied from another app keeps the customer's id there. **Get the current details** on the partner's
+  page shows what the other app has now, also when the customer has been archived or combined with another there. Nothing
+  changes before you save.
+- `GET /api/suite/customer-records` gives the contracts of a customer to Customer Management, only those that the person
+  may see here.
+- The cash flow tells the quotation that a contract was made from (`origin`), so that Cashflow Planner can count the
+  same sale once.
+- Customer Management, Project Management and Invoicing have their Finnish names in the Finnish texts.
+
 ### Security
 
 - Three libraries are updated to versions without known faults, with which a long or hostile text could keep the server

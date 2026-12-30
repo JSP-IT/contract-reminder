@@ -5,18 +5,20 @@ namespace App\Directory;
 use App\Oidc\SessionTokens;
 use App\Oidc\Settings;
 use App\Support\SuiteApps;
+use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Throwable;
+use RuntimeException;
 
 /**
- * Searches the directory of the app in SUITE_DIRECTORY_URL (GET /api/suite/directory, Business Suite
- * integration contract 1), normally Quotation Calculator's customers, from the server with the signed-in person's own
- * access token: 5 seconds at most, redirects are not followed. The other app applies the person's own role there. Its
- * answers are not trusted: the contract, the types and lengths are checked, entries that do not fit are left out, and
- * only http and https addresses are kept.
+ * Searches the directories of the apps in SUITE_DIRECTORY_URL (GET /api/suite/directory, Business Suite integration
+ * contract 1), normally the customers of Customer Management and Quotation Calculator, from the server with the signed-in
+ * person's own access token. The apps are asked at the same time, each for 5 seconds at most, redirects are not followed,
+ * and one that fails does not hide the others. Each app applies the person's own role there. The answers are not
+ * trusted: the size, the contract, the types and lengths are checked, entries that do not fit are left out, and only
+ * http and https addresses are kept.
  */
 final class Directory
 {
@@ -32,6 +34,9 @@ final class Directory
     /** The most entries read from one answer: the endpoint's own maximum. */
     public const MAX_ENTRIES = 50;
 
+    /** The largest answer that is read, in bytes. */
+    public const MAX_BYTES = 1024 * 1024;
+
     private const ID = '/^[A-Za-z0-9_.:-]{1,80}$/';
 
     private const APP = '/^[a-z0-9-]{1,40}$/';
@@ -44,32 +49,69 @@ final class Directory
         return Settings::directoryEnabled();
     }
 
-    public function search(Request $request, string $query, string $locale): DirectoryResult
+    public function search(Request $request, string $query, string $locale): DirectoryAnswers
+    {
+        return $this->ask($request, ['q' => mb_substr(trim($query), 0, self::MAX_QUERY), 'limit' => self::LIMIT], $locale);
+    }
+
+    /**
+     * The details that the app $app has now for its record $id: one entry, or why there is none. An archived record is
+     * given too, and one that was merged into another gives the remaining one.
+     */
+    public function current(Request $request, string $app, string $id, string $locale): DirectoryResult
+    {
+        $answers = $this->ask($request, ['ids' => $id], $locale);
+        foreach ($answers->ok() as $result) {
+            if ($result->app !== $app) {
+                continue;
+            }
+            $asked = array_values(array_filter($result->entries, fn (DirectoryEntry $e) => $e->id === $id || in_array($id, $e->mergedFrom, true)));
+
+            return match (true) {
+                // An older version does not know `ids` and answers with other records.
+                count($asked) !== count($result->entries) => DirectoryResult::of(DirectoryResult::UNSUPPORTED),
+                $asked === [] => DirectoryResult::of(DirectoryResult::GONE),
+                default => $result,
+            };
+        }
+
+        return DirectoryResult::of((new DirectoryAnswers(array_values(array_filter($answers->results, fn (DirectoryResult $r) => ! $r->ok()))))->problem()
+            ?? DirectoryResult::UNSUPPORTED);
+    }
+
+    /** @param array<string, string|int> $query */
+    private function ask(Request $request, array $query, string $locale): DirectoryAnswers
     {
         if (! self::enabled()) {
-            return DirectoryResult::of(DirectoryResult::UNSUPPORTED);
+            return new DirectoryAnswers([DirectoryResult::of(DirectoryResult::UNSUPPORTED)]);
         }
         $token = $this->tokens->accessToken($request);
         if ($token === null) {
-            return DirectoryResult::of(DirectoryResult::SIGN_IN);
+            return new DirectoryAnswers([DirectoryResult::of(DirectoryResult::SIGN_IN)]);
         }
-
-        try {
-            $response = Http::withToken($token)->acceptJson()->withHeaders(['Accept-Language' => $locale])
+        $responses = Http::pool(fn (Pool $pool) => array_map(
+            fn (string $url) => $pool->withToken($token)->acceptJson()->withHeaders(['Accept-Language' => $locale])
                 ->timeout(self::TIMEOUT)->connectTimeout(self::TIMEOUT)->withoutRedirecting()
-                ->get(Settings::directoryUrl().self::PATH, ['q' => mb_substr(trim($query), 0, self::MAX_QUERY), 'limit' => self::LIMIT]);
-        } catch (Throwable $e) {
-            Log::warning('The directory app is not reachable.', ['error' => $e::class]);
+                ->withOptions(['progress' => function (int $size, int $read): void {
+                    if (max($size, $read) > self::MAX_BYTES) {
+                        throw new RuntimeException('The answer is too large.');
+                    }
+                }])
+                ->get($url.self::PATH, $query),
+            Settings::directoryUrls(),
+        ));
 
-            return DirectoryResult::of(DirectoryResult::UNREACHABLE);
-        }
-
-        return self::result($response);
+        return new DirectoryAnswers(array_map(self::result(...), array_values($responses)));
     }
 
     /** The result of an answer: the entries, or the failure that its status means. */
-    public static function result(Response $response): DirectoryResult
+    public static function result(mixed $response): DirectoryResult
     {
+        if (! $response instanceof Response) {
+            Log::warning('A directory app is not reachable.', ['error' => is_object($response) ? $response::class : gettype($response)]);
+
+            return DirectoryResult::of(DirectoryResult::UNREACHABLE);
+        }
         $state = match (true) {
             $response->status() === 200 => DirectoryResult::OK,
             // The token was just checked or renewed, so the other app most likely does not know the person; which app
@@ -87,7 +129,7 @@ final class Directory
             return DirectoryResult::of($state);
         }
 
-        $result = self::parse($response->json());
+        $result = strlen($response->body()) > self::MAX_BYTES ? null : self::parse($response->json());
         if ($result === null) {
             Log::warning('The directory answer does not have the expected shape.');
 
@@ -138,6 +180,11 @@ final class Directory
             self::text($item['phone'] ?? null, 50),
             self::lines($item['address'] ?? null, 500),
             $url,
+            ($item['archived'] ?? null) === true,
+            array_values(array_filter(
+                is_array($item['mergedFrom'] ?? null) ? $item['mergedFrom'] : [],
+                fn (mixed $from) => is_string($from) && preg_match(self::ID, $from) === 1,
+            )),
         );
     }
 

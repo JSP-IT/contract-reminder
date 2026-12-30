@@ -300,6 +300,7 @@ class SuiteContractDraftTest extends TestCase
             'value.period' => [['value' => ['amount' => '1.00', 'currency' => 'EUR', 'period' => 'weekly']]],
             'notes' => [['notes' => str_repeat('n', 10001)]],
             'source.app' => [['source' => ['app' => 'Quotation Calculator']], ['source' => ['title' => 'Q-1']]],
+            'source.id' => [['source' => ['app' => 'quotation-calculator', 'id' => 'quote 42']], ['source' => ['app' => 'quotation-calculator', 'id' => 42]]],
             'source.url' => [['source' => ['app' => 'quotation-calculator', 'url' => 'javascript:alert(1)']], ['source' => ['app' => 'quotation-calculator', 'url' => '/quotes/42']]],
         ];
         foreach ($cases as $path => $bodies) {
@@ -318,6 +319,26 @@ class SuiteContractDraftTest extends TestCase
         $this->assertSame(0, Partner::query()->count());
         // A refused request does not use up the key.
         $this->send($token, $this->body(), self::KEY)->assertCreated();
+    }
+
+    public function test_the_id_of_the_source_is_kept_and_a_retry_after_an_update_of_the_other_app_finds_the_draft(): void
+    {
+        $this->install();
+        $token = $this->tokenFor($this->editor(['email' => 'editor@example.com']));
+        $withId = ['source' => self::SOURCE + ['id' => 'quote:42']];
+
+        // A draft of a version that did not tell the id, and the same request with it.
+        $first = $this->send($token, $this->body(), self::KEY)->assertCreated()->json('draft.id');
+        $this->assertNull(Contract::query()->sole()->source_id);
+        $this->send($token, $this->body($withId), self::KEY)->assertOk()->assertJsonPath('draft.id', $first);
+        $this->send($token, $this->body(['title' => 'Another'] + $withId), self::KEY)->assertStatus(422);
+
+        $this->send($token, $this->body($withId), 'another-key')->assertCreated();
+        $contract = Contract::query()->latest('id')->firstOrFail();
+        $this->assertSame('quote:42', $contract->source_id);
+        $this->assertSame(['app' => 'quotation-calculator', 'source' => 'quote:42'], $contract->origin());
+        $this->send($token, $this->body(['source' => self::SOURCE + ['id' => 'quote:43']]), 'another-key')->assertStatus(422);
+        $this->assertSame(2, Contract::query()->count());
     }
 
     public function test_the_draft_shows_its_source_and_is_activated_on_its_page(): void

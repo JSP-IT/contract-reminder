@@ -17,7 +17,7 @@ use Tests\TestCase;
 
 /**
  * GET /api/suite/directory (the partners for other suite apps) and the partner form's search in another app's
- * directory (SUITE_DIRECTORY_URL, normally Quotation Calculator's customers).
+ * directory (SUITE_DIRECTORY_URL, normally the customers of Customer Management and Quotation Calculator).
  */
 class SuiteDirectoryTest extends TestCase
 {
@@ -26,6 +26,8 @@ class SuiteDirectoryTest extends TestCase
     private const CLIENT_ID = 'contract-reminder';
 
     private const QUOTES = 'https://quotes.example.test';
+
+    private const CUSTOMERS = 'https://customers.example.test';
 
     private FakeOidcProvider $provider;
 
@@ -36,6 +38,11 @@ class SuiteDirectoryTest extends TestCase
     private ?array $answer = null;
 
     private int $status = 200;
+
+    /** What Customer Management answers in the tests with both apps; null for a connection failure. */
+    private mixed $managed = null;
+
+    private int $managedStatus = 200;
 
     private function install(bool $directory = true): void
     {
@@ -176,7 +183,7 @@ class SuiteDirectoryTest extends TestCase
         $page = $this->get(route('partners.create', ['lookup' => '  north  ']))->assertOk();
         $page->assertSee('Northwind Facilities Oy')->assertSee('1234567-8 · Aino Example · aino@example.com · +358 40 765 4321')
             ->assertSee('2 found in Quotation Calculator')
-            ->assertSee('/partners/create?lookup=north&amp;pick=customer%3A7"', false)
+            ->assertSee('/partners/create?lookup=north&amp;from=quotation-calculator&amp;pick=customer%3A7"', false)
             ->assertSee('aria-label="Use these details: Northwind Facilities Oy"', false);
         $this->assertSame(2, substr_count($page->getContent(), 'data-directory-entry'));
 
@@ -248,7 +255,7 @@ class SuiteDirectoryTest extends TestCase
             ->assertSee('name="name"', false)->assertDontSee('data-directory-entry', false);
 
         $this->status = 401;
-        $search()->assertSee(__('partners.lookup.sign_in'))->assertSee('/auth/oidc/login?next=%2Fpartners%2Fcreate%3Flookup%3Dnorth"', false);
+        $search()->assertSee(__('partners.lookup.errors.sign_in'))->assertSee('/auth/oidc/login?next=%2Fpartners%2Fcreate%3Flookup%3Dnorth"', false);
         $this->status = 403;
         $search()->assertSee(__('partners.lookup.errors.forbidden'));
         foreach ([404, 405] as $status) {
@@ -267,7 +274,7 @@ class SuiteDirectoryTest extends TestCase
 
         // A password sign-in has no tokens for the other app.
         $this->actingAs($editor)->withSession([SessionTokens::SESSION_KEY => null])->get(route('partners.create', ['lookup' => 'north']))->assertOk()
-            ->assertSee(__('partners.lookup.sign_in'));
+            ->assertSee(__('partners.lookup.errors.sign_in'));
         $this->assertCount(9, $this->directoryRequests);
     }
 
@@ -290,13 +297,13 @@ class SuiteDirectoryTest extends TestCase
         // Another person's tokens are not used.
         $other = $this->editor();
         $this->actingAs($other)->withSession([SessionTokens::SESSION_KEY => ['user' => $editor->id, 'access' => 'access-1', 'refresh' => null, 'expires' => now()->getTimestamp() + 300]])
-            ->get(route('partners.create', ['lookup' => 'north']))->assertOk()->assertSee(__('partners.lookup.sign_in'));
+            ->get(route('partners.create', ['lookup' => 'north']))->assertOk()->assertSee(__('partners.lookup.errors.sign_in'));
 
         $this->provider->refuseRefresh = true;
         $this->signedIn($editor, expiresIn: 10, refresh: 'refresh-old')->get(route('partners.create', ['lookup' => 'north']))->assertOk()
-            ->assertSee(__('partners.lookup.sign_in'));
+            ->assertSee(__('partners.lookup.errors.sign_in'));
         $this->signedIn($editor, expiresIn: 10, refresh: null)->get(route('partners.create', ['lookup' => 'north']))->assertOk()
-            ->assertSee(__('partners.lookup.sign_in'));
+            ->assertSee(__('partners.lookup.errors.sign_in'));
         $this->assertCount(2, $this->directoryRequests);
     }
 
@@ -334,14 +341,198 @@ class SuiteDirectoryTest extends TestCase
 
     public function test_settings_that_cannot_work_are_reported(): void
     {
-        config(['oidc.directory_url' => 'https://quotes.example.test,https://other.example.test']);
-        $this->assertContains('SUITE_DIRECTORY_URL takes the address of one app.', Settings::problems());
-        config(['oidc.directory_url' => 'quotes.example.test']);
-        $this->assertContains('SUITE_DIRECTORY_URL must start with https:// or http://.', Settings::problems());
-        config(['oidc.directory_url' => 'http://quotation-calculator:8080']);
-        $this->assertNotContains('SUITE_DIRECTORY_URL must start with https:// or http://.', Settings::problems());
+        $problem = 'SUITE_DIRECTORY_URL must be addresses that start with https:// or http://, separated by commas.';
+        foreach (['quotes.example.test', 'https://quotes.example.test,other.example.test'] as $invalid) {
+            config(['oidc.directory_url' => $invalid]);
+            $this->assertContains($problem, Settings::problems(), $invalid);
+        }
+        config(['oidc.directory_url' => ' http://customers:8080/ ,http://quotation-calculator:8080,, http://customers:8080']);
+        $this->assertNotContains($problem, Settings::problems());
+        $this->assertSame(['http://customers:8080', 'http://quotation-calculator:8080'], Settings::directoryUrls());
         // Without single sign-on there is no person's token to send, so the search is off.
         config(['oidc.issuer' => '']);
         $this->assertFalse(Directory::enabled());
+    }
+
+    /** Customer Management before Quotation Calculator, with what Customer Management answers and its status. */
+    private function installBoth(mixed $customers, int $status = 200): void
+    {
+        [$this->managed, $this->managedStatus, $this->answer] = [$customers, $status, self::customers()];
+        if (isset($this->provider)) {
+            // The first fake answers all the requests of a test.
+            return;
+        }
+        $this->install();
+        config(['oidc.directory_url' => self::CUSTOMERS.', '.self::QUOTES.'/']);
+        $quotes = $this->provider->others;
+        $this->provider->others = function (Request $request) use ($quotes) {
+            if (! str_starts_with($request->url(), self::CUSTOMERS.Directory::PATH)) {
+                return $quotes($request);
+            }
+            $this->directoryRequests[] = $request;
+
+            return $this->managed === null ? Http::failedConnection() : Http::response($this->managed, $this->managedStatus);
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $more
+     * @return array<string, mixed> An answer of Customer Management with one customer.
+     */
+    private static function managed(array $more = []): array
+    {
+        return ['contract' => 1, 'app' => 'customer-management', 'name' => 'Customer Management', 'items' => [$more + [
+            'id' => 'customer:7', 'kind' => 'organization', 'customerNumber' => 'A-7', 'name' => 'Northwind Group Oy', 'businessId' => '1234567-8',
+            'contactPerson' => 'Aino Example', 'email' => 'aino@example.com', 'phone' => '', 'address' => "Example Street 1\n00100 Helsinki",
+            'billingAddress' => '', 'billingEmail' => '', 'paymentTermDays' => 14, 'url' => self::CUSTOMERS.'/customers/7',
+        ]]];
+    }
+
+    private function copied(): Partner
+    {
+        $partner = Partner::factory()->create([
+            'name' => 'Northwind Group Oy', 'business_id' => '1234567-8', 'contact_person' => 'Aino Example', 'email' => 'aino@example.com',
+            'phone' => '040 123', 'address' => "Example Street 1\r\n00100 Helsinki", 'notes' => 'Our own note',
+        ]);
+        $partner->forceFill(['source_app' => 'customer-management', 'source_id' => 'customer:7', 'source_title' => 'Northwind Group Oy', 'source_url' => self::CUSTOMERS.'/customers/7'])->save();
+
+        return $partner;
+    }
+
+    public function test_several_apps_are_searched_and_the_results_are_shown_by_app_in_the_order_of_the_setting(): void
+    {
+        $this->installBoth(self::managed());
+        $editor = $this->editor(['locale' => 'en']);
+
+        $page = $this->signedIn($editor)->get(route('partners.create', ['lookup' => 'north']))->assertOk()
+            ->assertSeeInOrder(['1 found in Customer Management', 'Northwind Group Oy', '2 found in Quotation Calculator', 'Northwind Facilities Oy']);
+        $this->assertSame(3, substr_count($page->getContent(), 'data-directory-entry'));
+        $this->assertCount(2, $this->directoryRequests);
+        foreach ($this->directoryRequests as $request) {
+            $this->assertSame(['Bearer access-1'], $request->header('Authorization'));
+        }
+
+        // Both apps have a customer:7. The chosen app's is taken, and its id is kept.
+        $this->get(route('partners.create', ['lookup' => 'north', 'from' => 'customer-management', 'pick' => 'customer:7']))->assertOk()
+            ->assertSee('Details filled in from Customer Management.')->assertSee('value="Northwind Group Oy"', false)
+            ->assertSee('name="source_id" value="customer:7"', false)->assertSee('name="source_app" value="customer-management"', false);
+        $this->get(route('partners.create', ['lookup' => 'north', 'from' => 'quotation-calculator', 'pick' => 'customer:7']))->assertOk()
+            ->assertSee('value="Northwind Facilities Oy"', false);
+        $this->get(route('partners.create', ['lookup' => 'north', 'from' => 'another-app', 'pick' => 'customer:7']))->assertOk()
+            ->assertSee(__('partners.lookup.gone'))->assertDontSee('name="source_app"', false);
+
+        $form = ['name' => 'Northwind Group Oy', 'source_app' => 'customer-management', 'source_title' => 'Northwind Group Oy', 'source_url' => self::CUSTOMERS.'/customers/7'];
+        $this->post(route('partners.store'), $form + ['source_id' => 'customer 7'])->assertSessionHasErrors('source_id');
+        $this->post(route('partners.store'), ['name' => 'X', 'source_id' => 'customer:7'])->assertSessionHasErrors('source_app');
+        $this->post(route('partners.store'), $form + ['source_id' => 'customer:7'])->assertRedirect();
+        $partner = Partner::query()->sole();
+        $this->assertSame(['customer-management', 'customer:7', self::CUSTOMERS.'/customers/7'], [$partner->source_app, $partner->source_id, $partner->source_url]);
+    }
+
+    public function test_an_app_that_fails_does_not_hide_the_other(): void
+    {
+        $editor = $this->editor(['locale' => 'en']);
+        $cases = [
+            'no connection' => [null, 200, 'partners.lookup.partial.unreachable'],
+            'an error' => [['error' => 'unavailable'], 503, 'partners.lookup.partial.unreachable'],
+            'not the contract' => [['hello' => 'world'], 200, 'partners.lookup.partial.unreachable'],
+            'too large' => [self::managed(['notes' => str_repeat('x', Directory::MAX_BYTES)]), 200, 'partners.lookup.partial.unreachable'],
+            'not signed in' => [['error' => 'invalid_token'], 401, 'partners.lookup.partial.sign_in'],
+            // Not having a role in every app, and an app without a directory, are normal.
+            'no role' => [['error' => 'forbidden'], 403, null],
+            'no directory' => [['error' => 'not_found'], 404, null],
+            'an address that is not a web address' => [self::managed(['url' => 'javascript:alert(1)']), 200, null],
+        ];
+        foreach ($cases as $case => [$answer, $status, $message]) {
+            $this->installBoth($answer, $status);
+            $page = $this->signedIn($editor)->get(route('partners.create', ['lookup' => 'north']))->assertOk()
+                ->assertSee('Northwind Facilities Oy')->assertDontSee('Northwind Group Oy')->assertDontSee('javascript:');
+            if ($message === null) {
+                $page->assertDontSee('alert-warning', false);
+            } else {
+                $page->assertSee(__($message));
+            }
+            $this->assertSame(2, substr_count($page->getContent(), 'data-directory-entry'), $case);
+        }
+
+        // Without any answer the reason that the person can do something about is told.
+        $this->installBoth(['error' => 'forbidden'], 403);
+        $this->answer = null;
+        $this->signedIn($editor)->get(route('partners.create', ['lookup' => 'north']))->assertOk()
+            ->assertSee(__('partners.lookup.errors.unreachable'))->assertSee('name="name"', false);
+    }
+
+    public function test_the_current_details_are_filled_in_for_checking_and_change_nothing_before_saving(): void
+    {
+        $this->installBoth(self::managed(['email' => 'new@example.com', 'contactPerson' => '']));
+        $editor = $this->editor(['locale' => 'en']);
+        $partner = $this->copied();
+
+        $this->signedIn($editor)->get(route('partners.show', $partner))->assertOk()->assertSee('Get the current details');
+        $this->get(route('partners.edit', $partner))->assertOk()->assertDontSee('data-partner-current', false)->assertDontSee('name="source_app"', false);
+        $this->assertSame([], $this->directoryRequests, 'Nothing is asked before the person asks.');
+
+        $this->get(route('partners.edit', ['partner' => $partner, 'current' => 1]))->assertOk()
+            ->assertSee('These details are different in Customer Management now and are filled in below: Email.')
+            ->assertSee('value="new@example.com"', false)->assertSee('value="Aino Example"', false)->assertSee('value="040 123"', false)->assertSee('Our own note');
+        $this->assertSame(self::CUSTOMERS.'/api/suite/directory?ids=customer%3A7', $this->directoryRequests[0]->url());
+        $this->assertSame('aino@example.com', $partner->refresh()->email);
+
+        // Not for a person who may not change partners.
+        $this->signedIn($this->viewer())->get(route('partners.show', $partner))->assertOk()->assertDontSee('data-partner-current', false);
+        $this->get(route('partners.edit', ['partner' => $partner, 'current' => 1]))->assertForbidden();
+        $this->assertCount(2, $this->directoryRequests);
+    }
+
+    public function test_an_archived_and_a_merged_customer_are_told_and_the_link_moves_only_when_saved(): void
+    {
+        $this->installBoth(self::managed(['archived' => true]));
+        $editor = $this->editor(['locale' => 'en']);
+        $partner = $this->copied();
+        $page = fn () => $this->signedIn($editor)->get(route('partners.edit', ['partner' => $partner, 'current' => 1]))->assertOk();
+
+        $page()->assertSee('This customer has been archived in Customer Management.')->assertSee('The details are the same in Customer Management.');
+
+        $remaining = ['id' => 'customer:3', 'name' => 'Northwind Oy', 'url' => self::CUSTOMERS.'/customers/3', 'mergedFrom' => ['customer:7']];
+        $this->installBoth(self::managed($remaining));
+        $page()->assertSee('This customer has been combined with another in Customer Management: Northwind Oy.')->assertDontSee('archived in')
+            ->assertSee('name="source_id" value="customer:3"', false);
+        $this->assertSame('customer:7', $partner->refresh()->source_id);
+
+        $form = ['name' => 'Northwind Oy', 'source_id' => 'customer:3', 'source_title' => 'Northwind Oy', 'source_url' => self::CUSTOMERS.'/customers/3'];
+        $this->put(route('partners.update', $partner), $form + ['source_app' => 'quotation-calculator'])->assertRedirect();
+        $this->assertSame('customer:7', $partner->refresh()->source_id, 'The form does not move the partner to another app.');
+        $this->put(route('partners.update', $partner), ['source_url' => 'javascript:alert(1)', 'source_app' => 'customer-management'] + $form)->assertSessionHasErrors('source_url');
+        $this->put(route('partners.update', $partner), $form + ['source_app' => 'customer-management'])->assertRedirect();
+        $this->assertSame(['customer:3', 'Northwind Oy', self::CUSTOMERS.'/customers/3'], [$partner->refresh()->source_id, $partner->source_title, $partner->source_url]);
+    }
+
+    public function test_the_current_details_that_are_not_available_are_told_and_the_form_works(): void
+    {
+        $editor = $this->editor(['locale' => 'en']);
+        $partner = $this->copied();
+        $other = self::managed();
+        $other['items'][] = ['id' => 'customer:8'] + $other['items'][0];
+        $cases = [
+            'gone' => [['items' => []] + self::managed(), 200],
+            // An older app does not know `ids` and gives what a search without a word gives.
+            'unsupported' => [$other, 200],
+            'unreachable' => [null, 200],
+            'forbidden' => [['error' => 'forbidden'], 403],
+            'sign_in' => [['error' => 'invalid_token'], 401],
+        ];
+        foreach ($cases as $state => [$answer, $status]) {
+            $this->installBoth($answer, $status);
+            $this->signedIn($editor)->get(route('partners.edit', ['partner' => $partner, 'current' => 1]))->assertOk()
+                ->assertSee(__('partners.current.errors.'.$state, ['app' => 'Customer Management']))
+                ->assertSee('value="aino@example.com"', false)->assertDontSee('name="source_app"', false);
+        }
+
+        // A partner copied before the id was kept has nothing to ask with.
+        $partner->forceFill(['source_id' => null])->save();
+        $this->directoryRequests = [];
+        $this->get(route('partners.show', $partner))->assertOk()->assertSee('Copied from')->assertDontSee('data-partner-current', false);
+        $this->get(route('partners.edit', ['partner' => $partner, 'current' => 1]))->assertOk()->assertDontSee('data-partner-current', false);
+        $this->assertSame([], $this->directoryRequests);
     }
 }

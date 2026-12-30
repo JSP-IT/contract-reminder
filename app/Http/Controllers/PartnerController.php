@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Directory\Directory;
+use App\Directory\DirectoryResult;
 use App\Models\Contract;
 use App\Models\Partner;
 use Illuminate\Http\RedirectResponse;
@@ -29,9 +30,10 @@ class PartnerController extends Controller
     }
 
     /**
-     * The form of a new partner. With SUITE_DIRECTORY_URL, `lookup` searches the other app's directory (normally
-     * Quotation Calculator's customers) and `pick` fills in the form with one of the found entries: the search is made
-     * again and the entry is taken by its id, so no personal details travel in the address.
+     * The form of a new partner. With SUITE_DIRECTORY_URL, `lookup` searches the other apps' directories (normally the
+     * customers of Customer Management and Quotation Calculator) and `pick` fills in the form with one of the found
+     * entries of the app `from`: the search is made again and the entry is taken by its id, so no personal details travel
+     * in the address.
      */
     public function create(Request $request, Directory $directory): View
     {
@@ -39,25 +41,15 @@ class PartnerController extends Controller
 
         $partner = new Partner;
         $lookup = mb_substr(trim((string) (is_string($request->query('lookup')) ? $request->query('lookup') : '')), 0, Directory::MAX_QUERY);
-        $result = null;
-        $picked = null;
+        $answers = null;
+        $found = null;
+        $pick = $request->query('pick');
         if (Directory::enabled() && $request->has('lookup')) {
-            $result = $directory->search($request, $lookup, app()->getLocale());
-            $pick = $request->query('pick');
-            if ($result->ok() && is_string($pick)) {
-                $picked = $result->find($pick);
-                if ($picked !== null) {
-                    $partner->fill([
-                        'name' => $picked->name,
-                        'business_id' => $picked->businessId,
-                        'contact_person' => $picked->contactPerson,
-                        // Details that the form would not accept are left out rather than refused.
-                        'email' => filter_var($picked->email, FILTER_VALIDATE_EMAIL) !== false ? $picked->email : null,
-                        'phone' => preg_match(self::PHONE, $picked->phone) === 1 ? $picked->phone : null,
-                        'address' => $picked->address,
-                    ]);
-                    $partner->forceFill(['source_app' => $result->app, 'source_title' => $picked->name, 'source_url' => $picked->url]);
-                }
+            $answers = $directory->search($request, $lookup, app()->getLocale());
+            $from = $request->query('from');
+            $found = is_string($pick) ? $answers->with(is_string($from) ? $from : null, $pick) : null;
+            if ($found !== null) {
+                self::copy($partner, $found, $pick);
             }
         }
 
@@ -65,27 +57,36 @@ class PartnerController extends Controller
             'partner' => $partner,
             'directory' => Directory::enabled(),
             'lookup' => $lookup,
-            'result' => $result,
-            'picked' => $picked,
-            'pickMissing' => $result !== null && $result->ok() && is_string($request->query('pick')) && $picked === null,
+            'answers' => $answers,
+            'picked' => $found,
+            'pickMissing' => $answers !== null && $answers->ok() !== [] && is_string($pick) && $found === null,
         ]);
+    }
+
+    /** Fills in the partner (unsaved) with the details of the entry, and where they are from. */
+    private static function copy(Partner $partner, DirectoryResult $result, string $id): void
+    {
+        $entry = $result->find($id) ?? $result->entries[0];
+        $partner->fill(array_filter([
+            'name' => $entry->name,
+            'business_id' => $entry->businessId,
+            'contact_person' => $entry->contactPerson,
+            // Details that the form would not accept are left out rather than refused.
+            'email' => filter_var($entry->email, FILTER_VALIDATE_EMAIL) !== false ? $entry->email : '',
+            'phone' => preg_match(self::PHONE, $entry->phone) === 1 ? $entry->phone : '',
+            // The same lines with other line ends are the same address.
+            'address' => $entry->address === str_replace("\r\n", "\n", (string) $partner->address) ? '' : $entry->address,
+        ], fn (string $detail) => $detail !== ''));
+        $partner->forceFill(['source_app' => $result->app, 'source_id' => $entry->id, 'source_title' => $entry->name, 'source_url' => $entry->url]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         Gate::authorize('create', Partner::class);
-        $source = $request->validate([
-            'source_app' => ['nullable', 'string', 'regex:/^[a-z0-9-]{1,40}$/', 'required_with:source_title,source_url'],
-            'source_title' => ['nullable', 'string', 'max:200', 'required_with:source_app'],
-            'source_url' => ['nullable', 'string', 'max:500', 'url:http,https', 'required_with:source_app'],
-        ]);
+        $source = $this->source($request);
         $partner = new Partner($this->validated($request));
         if (($source['source_app'] ?? null) !== null) {
-            $partner->forceFill([
-                'source_app' => $source['source_app'],
-                'source_title' => $source['source_title'],
-                'source_url' => $source['source_url'],
-            ]);
+            $partner->forceFill($source);
         }
         $partner->save();
 
@@ -104,17 +105,36 @@ class PartnerController extends Controller
         return view('partners.show', ['partner' => $partner, 'contracts' => $contracts]);
     }
 
-    public function edit(Partner $partner): View
+    /**
+     * The form of a partner. With `current`, the details that the app they were copied from has now are filled in for the
+     * person to check: nothing changes before the form is saved. What that app does not have stays as it is here.
+     */
+    public function edit(Request $request, Partner $partner, Directory $directory): View
     {
         Gate::authorize('update', $partner);
 
-        return view('partners.form', ['partner' => $partner]);
+        $current = null;
+        $changed = [];
+        if ($request->has('current') && Directory::enabled() && $partner->source_app !== null && $partner->source_id !== null) {
+            $current = $directory->current($request, $partner->source_app, $partner->source_id, app()->getLocale());
+            if ($current->ok()) {
+                self::copy($partner, $current, $partner->source_id);
+                $changed = array_values(array_intersect($partner->getFillable(), array_keys($partner->getDirty())));
+            }
+        }
+
+        return view('partners.form', ['partner' => $partner, 'current' => $current, 'changed' => $changed]);
     }
 
     public function update(Request $request, Partner $partner): RedirectResponse
     {
         Gate::authorize('update', $partner);
-        $partner->update($this->validated($request));
+        $partner->fill($this->validated($request));
+        // Only the same app's current reference: the form does not move the partner to another app.
+        if ($partner->source_app !== null && $request->input('source_app') === $partner->source_app && $request->filled('source_id')) {
+            $partner->forceFill($this->source($request));
+        }
+        $partner->save();
 
         return redirect()->route('partners.show', $partner)->with('status', __('partners.updated'));
     }
@@ -128,6 +148,17 @@ class PartnerController extends Controller
         $partner->delete();
 
         return redirect()->route('partners.index')->with('status', __('partners.deleted'));
+    }
+
+    /** @return array<string, mixed> Where the details were copied from, in the hidden fields of the form. */
+    private function source(Request $request): array
+    {
+        return $request->validate([
+            'source_app' => ['nullable', 'string', 'regex:/^[a-z0-9-]{1,40}$/', 'required_with:source_id,source_title,source_url'],
+            'source_id' => ['nullable', 'string', 'regex:/^[A-Za-z0-9_.:-]{1,80}$/'],
+            'source_title' => ['nullable', 'string', 'max:200', 'required_with:source_app'],
+            'source_url' => ['nullable', 'string', 'max:500', 'url:http,https', 'required_with:source_app'],
+        ]);
     }
 
     /** @return array<string, mixed> */

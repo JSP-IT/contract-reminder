@@ -86,6 +86,10 @@ return [
         'q' => 'q saa olla enintään :max merkkiä.',
         'limit' => 'limit pitää olla kokonaisluku 1–:max.',
     ],
+    'customer_records' => [
+        'customer' => 'customer pitää olla tunniste: 1–80 kirjainta, numeroa tai merkkejä _ . : -',
+        'business_id' => 'businessId saa olla enintään :max merkkiä.',
+    ],
     'cashflow' => [
         'invalid_range' => 'from ja to pitää olla päiviä (VVVV-KK-PP), ja to saa olla from-päivänä tai enintään :max päivää sen jälkeen.',
     ],

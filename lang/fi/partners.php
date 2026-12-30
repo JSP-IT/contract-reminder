@@ -29,13 +29,31 @@ return [
         'use_named' => 'Käytä näitä tietoja: :name',
         'filled' => 'Tiedot täytetty sovelluksesta :app. Tarkista ja tallenna.',
         'gone' => 'Valittua kohdetta ei enää löytynyt. Hae uudelleen.',
-        'sign_in' => 'Toinen sovellus ei hyväksynyt kirjautumistasi. Kirjaudu uudelleen; jos se ei auta, pyydä ylläpitäjältä sinne pääsy.',
         'sign_in_link' => 'Kirjaudu uudelleen',
         'retry' => 'Yritä uudelleen',
+        'partial' => [
+            'sign_in' => 'Yksi sovelluksista ei hyväksynyt kirjautumistasi, joten sen tulokset puuttuvat. Kirjaudu uudelleen; jos se ei auta, pyydä ylläpitäjältä sinne pääsy.',
+            'unreachable' => 'Yhteen sovellukseen ei juuri nyt saada yhteyttä, joten sen tulokset puuttuvat. Voit käyttää muiden tuloksia tai yrittää hetken päästä uudelleen.',
+        ],
         'errors' => [
+            'sign_in' => 'Toinen sovellus ei hyväksynyt kirjautumistasi. Kirjaudu uudelleen; jos se ei auta, pyydä ylläpitäjältä sinne pääsy.',
             'forbidden' => 'Sinulla ei ole pääsyä toiseen sovellukseen. Kysy ylläpitäjältä.',
             'unsupported' => 'Toinen sovellus ei tarjoa tietojaan muille sovelluksille.',
             'unreachable' => 'Toiseen sovellukseen ei juuri nyt saada yhteyttä. Yritä hetken päästä uudelleen tai täytä tiedot itse.',
+        ],
+    ],
+    'current' => [
+        'check' => 'Hae nykyiset tiedot',
+        'changed' => 'Nämä tiedot ovat nyt erilaiset sovelluksessa :app, ja ne on täytetty alle: :fields. Mikään ei muutu täällä ennen kuin tallennat.',
+        'same' => 'Tiedot ovat samat sovelluksessa :app.',
+        'archived' => 'Tämä asiakas on arkistoitu sovelluksessa :app.',
+        'merged' => 'Tämä asiakas on yhdistetty toiseen sovelluksessa :app: :name. Linkki vie sinne, kun tallennat.',
+        'errors' => [
+            'sign_in' => ':app ei hyväksynyt kirjautumistasi. Kirjaudu uudelleen; jos se ei auta, pyydä ylläpitäjältä sinne pääsy.',
+            'forbidden' => 'Sinulla ei ole pääsyä sovellukseen :app. Kysy ylläpitäjältä. Tiedot täällä eivät muuttuneet.',
+            'unsupported' => 'Nykyisiä tietoja ei saa sovelluksesta :app. Tiedot täällä eivät muuttuneet.',
+            'unreachable' => 'Sovellukseen :app ei juuri nyt saada yhteyttä. Yritä hetken päästä uudelleen. Tiedot täällä eivät muuttuneet.',
+            'gone' => 'Sovelluksessa :app ei enää ole tätä asiakasta, tai sinulla ei ole siihen oikeutta. Tiedot täällä eivät muuttuneet.',
         ],
     ],
     'fields' => [

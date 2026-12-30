@@ -86,6 +86,10 @@ return [
         'q' => 'q must be at most :max characters.',
         'limit' => 'limit must be a whole number from 1 to :max.',
     ],
+    'customer_records' => [
+        'customer' => 'customer must be an id: 1 to 80 letters, digits or the characters _ . : -',
+        'business_id' => 'businessId must be at most :max characters.',
+    ],
     'cashflow' => [
         'invalid_range' => 'from and to must be days (YYYY-MM-DD), with to not before from and at most :max days after it.',
     ],
