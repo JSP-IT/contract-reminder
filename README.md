@@ -3,6 +3,9 @@
 [![CI](https://github.com/JSP-IT/contract-reminder/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JSP-IT/contract-reminder/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/JSP-IT/contract-reminder)](https://github.com/JSP-IT/contract-reminder/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![PHP 8.4+](https://img.shields.io/badge/PHP-8.4%2B-777bb4)
+![Laravel 13](https://img.shields.io/badge/Laravel-13-ff2d20)
+![SQLite or PostgreSQL](https://img.shields.io/badge/SQLite%20or%20PostgreSQL-003b57)
 
 > **Part of [Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Contract Reminder also works on its own, as described below.
 
