@@ -61,8 +61,10 @@ final class SuiteData
                 'website' => '?url:255',
                 'notes' => '?text:5000',
                 // Details copied from another suite app's directory (GET /api/suite/directory), such as a customer of
-                // Quotation Calculator: the app, the name and the address of the record there.
+                // Customer Management: the app, the id, the name and the address of the record there. An export of a
+                // version before the id was kept does not have it.
                 'source_app' => '?string:40',
+                'source_id' => '?string:80',
                 'source_title' => '?text:200',
                 'source_url' => '?url:500',
                 ...$timestamps,
@@ -99,6 +101,7 @@ final class SuiteData
                 // A draft made from another suite app (POST /api/suite/contract-drafts), and the caller's idempotency
                 // key with the fingerprint of the request, so that a retry after the move still finds the draft.
                 'source_app' => '?string:40',
+                'source_id' => '?string:80',
                 'source_title' => '?text:200',
                 'source_url' => '?url:500',
                 'idempotency_key' => '?string:80',
@@ -226,7 +229,7 @@ final class SuiteData
         return match ($key) {
             'settings' => ReminderPlanner::parse($row['default_reminder_days']) === null ? 'defaultReminderDays is not a list of days' : null,
             'contracts' => self::contractProblem($row),
-            'partners' => $row['source_app'] !== null && preg_match('/^[a-z0-9-]{1,40}$/', $row['source_app']) !== 1 ? 'sourceApp is not an app id' : null,
+            'partners' => self::sourceProblem($row),
             'deadlineTasks' => match (true) {
                 preg_match('/^[a-z0-9-]{1,40}$/', $row['app']) !== 1 => 'app is not an app id',
                 preg_match('/^[A-Za-z0-9_.:-]{1,80}$/', $row['task_id']) !== 1 => 'taskId is not a task id',
@@ -238,6 +241,16 @@ final class SuiteData
                 $row['idempotency_key'] !== null && preg_match('/^[A-Za-z0-9_.:-]{1,80}$/', $row['idempotency_key']) !== 1 => 'idempotencyKey is not valid',
                 default => null,
             },
+            default => null,
+        };
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function sourceProblem(array $row): ?string
+    {
+        return match (true) {
+            $row['source_app'] !== null && preg_match('/^[a-z0-9-]{1,40}$/', $row['source_app']) !== 1 => 'sourceApp is not an app id',
+            $row['source_id'] !== null && ($row['source_app'] === null || preg_match('/^[A-Za-z0-9_.:-]{1,80}$/', $row['source_id']) !== 1) => 'sourceId is not a record id',
             default => null,
         };
     }
@@ -262,7 +275,7 @@ final class SuiteData
             ($row['value_amount'] === null) !== ($row['value_currency'] === null) => 'valueAmount and valueCurrency go together',
             $row['value_currency'] !== null && preg_match('/^[A-Z]{3}$/', $row['value_currency']) !== 1 => 'valueCurrency is not a currency code',
             $row['value_vat_rate'] !== null && (float) $row['value_vat_rate'] > 100 => 'valueVatRate is more than 100',
-            $row['source_app'] !== null && preg_match('/^[a-z0-9-]{1,40}$/', $row['source_app']) !== 1 => 'sourceApp is not an app id',
+            self::sourceProblem($row) !== null => self::sourceProblem($row),
             $row['idempotency_key'] !== null && preg_match('/^[A-Za-z0-9_.:-]{1,80}$/', $row['idempotency_key']) !== 1 => 'idempotencyKey is not valid',
             $row['idempotency_fingerprint'] !== null && preg_match('/^[0-9a-f]{64}$/', $row['idempotency_fingerprint']) !== 1 => 'idempotencyFingerprint is not a SHA-256 in hex',
             self::badEmail((string) $row['notify_emails']) => 'notifyEmails has an invalid address',

@@ -301,10 +301,12 @@ Every integration is optional and needs single sign-on. Without the settings not
 | --- | --- | --- | --- |
 | Quotation Calculator | [Contract draft](#single-sign-on-and-business-suite), to this app | An accepted quotation: title, number, customer, dates, value and a link | `SUITE_CONTRACT_URL` in Quotation Calculator |
 | Quotation Calculator | [Partner details](#partners-from-other-apps), both ways | Name, business ID, contact person, email, phone and address, copied once | `SUITE_DIRECTORY_URL` in the app that searches |
+| Customer Management (not released yet) | [Partner details](#partners-from-other-apps), to this app | Name, business ID, contact person, email, phone and address, copied once, with the customer's id and a link | `SUITE_DIRECTORY_URL` |
+| Customer Management (not released yet) | [The customer's contracts](#single-sign-on-and-business-suite), from this app | Title, status, start date and a link of the contracts that the person may see | Customer Management's setting `SUITE_CUSTOMER_RECORDS_URLS` |
 | Timesheet | Partner details, from this app | A partner's name, business ID and a link, for a project's customer | Timesheet's `SUITE_DIRECTORY_URL` set to this app |
 | Business Checklists, Employee Onboarding | [Deadline as a task](#deadlines-as-tasks-in-other-apps), from this app; its status back | Title, partner, due date, responsible person and a link; back: open, done or cancelled | `SUITE_TASK_URLS` |
 | Document Expiry Tracker | [Document to keep valid](#documents-in-document-expiry-tracker), from this app; its status back | Name, category, number, holder, expiry date, responsible person and a link; back: the expiry date and status | `SUITE_DOCUMENTS_URL` |
-| Cashflow Planner | [Expected payments](#payments-in-cashflow-planner), from this app | The contracts' payments: date, amount, VAT, partner and a link | `SUITE_CASHFLOW_URLS` in Cashflow Planner (server mode) |
+| Cashflow Planner | [Expected payments](#payments-in-cashflow-planner), from this app | The contracts' payments: date, amount, VAT, partner, a link and the quotation that the contract was made from | `SUITE_CASHFLOW_URLS` in Cashflow Planner (server mode) |
 | Business Calendar, Meeting Minutes | Agenda, from this app | The contracts' deadlines: title, day and a link | `SUITE_AGENDA_URLS` in those apps |
 | Business Suite | Dashboard, from this app | Figures, today's deadlines and reminders for the bell | This app in the suite |
 | Business Suite | [Bell and messages](#notifications-and-messages-in-the-suite), to this app | The number of unread notifications and the administrators' messages | `SUITE_URL` |
@@ -436,7 +438,7 @@ All settings are environment variables (or `.env` lines). The most important one
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, first-run setup and user and password management when single sign-on is on. |
 | `SUITE_URL` | *(none)* | Address of the Business Suite dashboard, linked from the header. With single sign-on it also turns on the [suite bar](#notifications-and-messages-in-the-suite). |
 | `SUITE_INTERNAL_URL` | *(none)* | Address of the suite dashboard for calls from this server, for example `http://portal:8080` inside the suite's Compose network. Empty uses `SUITE_URL`. |
-| `SUITE_DIRECTORY_URL` | *(none)* | Internal address of the suite app whose customers the new partner form searches, normally Quotation Calculator (for example `http://quotation-calculator:8080`). Needs single sign-on. See [Partners from other apps](#partners-from-other-apps). |
+| `SUITE_DIRECTORY_URL` | *(none)* | Internal addresses of the suite apps whose customers the new partner form searches, normally Quotation Calculator, separated by commas (for example `http://customers:8080,http://quotation-calculator:8080`). One address works as before. Needs single sign-on. See [Partners from other apps](#partners-from-other-apps). |
 | `SUITE_TASK_URLS` | *(none)* | Internal addresses of the suite apps that take tasks, normally Business Checklists and Employee Onboarding, separated by commas (for example `http://checklists:3000,http://onboarding:8080`). Needs single sign-on. See [Deadlines as tasks in other apps](#deadlines-as-tasks-in-other-apps). |
 | `SUITE_DOCUMENTS_URL` | *(none)* | Internal address of the suite app that tracks documents' expiry, normally Document Expiry Tracker (for example `http://documents:8080`). Needs single sign-on. See [Documents in Document Expiry Tracker](#documents-in-document-expiry-tracker). |
 
@@ -559,7 +561,7 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   document into an empty app in one transaction: the demo data is removed first, people are matched by email
   address or created without a password with the `viewer` role, the settings are replaced, links to other suite
   apps in document references, in the source links of drafts and partners (`sourceApp`, `sourceTitle`,
-  `sourceUrl`) and in the links of tasks (`taskUrl`) and tracked documents (`url`) are rewritten, and the ids are kept. It answers 409 when the app has data of its
+  `sourceUrl`, and `sourceId`, which is missing from exports of version 0.12.0 and older) and in the links of tasks (`taskUrl`) and tracked documents (`url`) are rewritten, and the ids are kept. It answers 409 when the app has data of its
   own and 400 for another format or an invalid document, and changes nothing then. Nothing is sent, and the
   imported reminder history keeps sent reminders from being sent again. The import accepts up to 64 MB; without the
   Docker image, allow that for `/api/suite/import` in PHP (`post_max_size`) and the web server.
@@ -568,7 +570,8 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   Quotation Calculator. The body is JSON: `title` (required), `reference`, `partner` (`name` required, `businessId`,
   `contactPerson`, `email`, `phone`, `address`), `startDate` (required) and `endDate` (`YYYY-MM-DD`), `value`
   (`amount` as a decimal string such as `"12500.00"`, `currency` such as `"EUR"` and `period`: `one_time`,
-  `monthly`, `quarterly` or `annual`), `notes` and `source` (`app`, `title`, `url`: the record there). The value of a
+  `monthly`, `quarterly` or `annual`), `notes` and `source` (`app`, `title`, `url`: the record there, and optionally its
+  `id` there, such as `quote:42`, which the [cash flow](#payments-in-cashflow-planner) gives on). The value of a
   draft is income, as the partner is a customer; the person can change that before activating it. An existing partner is
   used when one has the same business ID, or the same name and no other business ID; otherwise a new partner is
   added. An existing partner is never changed, and demo partners are never used. The draft is owned by the person
@@ -588,6 +591,15 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   case-insensitively; `limit` defaults to 20. Missing details are empty strings, `url` is the partner's page and
   `name` is the application's name in the language of `Accept-Language`. Notes and websites are not shared. An
   invalid `q` or `limit` gives 400 `{"error": "validation", "message": …}`.
+- **Records of a customer.** `GET /api/suite/customer-records?customer=<id>&businessId=<business ID>&limit=<1-50>` (any
+  role, with the same tokens) lists the contracts of a customer of Customer Management, for the customer's page there:
+  `{"contract": 1, "app": "contract-reminder", "name": "Contract Reminder", "total": 1, "items": [{"id": "contract:12", "kind": "contract", "title": …, "status": "active", "statusText": "Active", "date": "2026-12-14", "url": …}]}`.
+  `customer` (required, such as `customer:12`) finds the partners that were copied from that customer, and
+  `businessId` (at most 50 characters) those with the same business ID, compared without spaces and case. A name alone
+  is never enough. Only the contracts that the person sees here are given and counted in `total`, so nobody learns of a
+  confidential contract of others. `date` is the start date, the newest are first, `status` is `draft`, `active`, `notice_given`,
+  `ended` or `archived` and there are no amounts. `limit` defaults to 20. An invalid value gives 400
+  `{"error": "validation", "message": …}`.
 - **Suite notifications.** `GET /api/suite/notifications?since=<RFC 3339 time>` (any role, with the same tokens)
   gives the person's deadline reminders for the suite dashboard's bell: see
   [Notifications and messages in the suite](#notifications-and-messages-in-the-suite).
@@ -625,7 +637,9 @@ that their role and the confidentiality rules let them see here, and Contract Re
   (`contract:<id>`), `direction` (`out` for a cost, `in` for income), `date`, `amount` and `vat` (decimal strings,
   `vat` `null` when not known), `title`, `counterparty` (the partner, or empty), `status` (`draft`, `active`, `ending`
   when notice is given or the contract ends inside the range, `ended` for an ended or archived contract), `probability`
-  (`null`) and `url` (the contract's page). At most 2,000 items, sorted by date, the nearest kept. `from` and `to` are
+  (`null`) and `url` (the contract's page). A contract that was made from a record of another app, such as a quotation,
+  also has `origin` (`{"app": "quotation-calculator", "source": "quote:42"}`), so that the forecast can count the same
+  sale once; it is left out when the id of the record is not known. At most 2,000 items, sorted by date, the nearest kept. `from` and `to` are
   included, and `to` is at most 731 days after `from`; a missing or invalid range answers 400
   `{"error": "invalid_range", "message": …}`.
 
@@ -663,12 +677,21 @@ these details** fills in the form (an email address or phone number that the for
 and the saved partner shows **Copied from** with a link to the customer there. The details are copied once; later
 changes in either app stay in that app.
 
+`SUITE_DIRECTORY_URL` can have several addresses separated by commas, for example Customer Management (not released yet)
+first and then Quotation Calculator. They are asked at the same time and the results are shown by app in that order.
+When one of them does not answer, the form tells so and shows what the others have.
+
+The partner keeps the customer's id in the other app beside the copied name and link. With it, **Get the current
+details** on the partner's page opens the form filled in with what the other app has now, and tells which details differ,
+and if the customer has been archived there or combined with another. Nothing changes before you save. Partners that were
+copied with version 0.12.0 or older have no id and do not have the button.
+
 - The search needs single sign-on: the person's access and refresh tokens are kept in the server-side session
   (stored encrypted in the database), refreshed when needed and never sent to the browser. After a password sign-in,
   or when the other app does not accept the token, the form asks to sign in again.
-- The other app is asked at most 5 seconds and redirects are not followed. When it is down, does not know the
+- Each app is asked at most 5 seconds and redirects are not followed. When it is down, does not know the
   person or has no directory, the form says so and works as before; nothing typed is lost. Its answers are checked
-  (contract, types, lengths, http or https links) and entries that do not fit are left out.
+  (contract, size of at most 1 MB, types, lengths, http or https links) and entries that do not fit are left out.
 - Without `SUITE_DIRECTORY_URL` the search is not shown and Contract Reminder works on its own as before.
 
 ### Deadlines as tasks in other apps
@@ -748,7 +771,7 @@ app/
   Reminders/        reminder delivery
   Http/Controllers/ pages and actions        Policies/ permissions
   Oidc/             single sign-on (OpenID Connect) and the Business Suite summary
-  Directory/        search in another suite app's directory for the partner form
+  Directory/        search in the directories of other suite apps for the partner form
   Tasks/            deadlines as tasks in other suite apps, and their status
   Documents/        documents the contracts require, tracked in Document Expiry Tracker
   Demo/             demo data of the Business Suite

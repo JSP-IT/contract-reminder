@@ -101,7 +101,7 @@ class SuiteTransferTest extends TestCase
             'phone' => '+358 40 123 4567', 'address' => "Katu 1\n00100 Helsinki", 'website' => 'https://kiinteisto.example.com', 'notes' => '  Avaimet: aula  ',
         ]);
         // Copied from a customer of another suite app.
-        $landlord->forceFill(['source_app' => 'quotation-calculator', 'source_title' => 'Kiinteistö Oy Esimerkki', 'source_url' => 'https://quotes.old.example/customers?edit=7'])->save();
+        $landlord->forceFill(['source_app' => 'quotation-calculator', 'source_id' => 'customer:7', 'source_title' => 'Kiinteistö Oy Esimerkki', 'source_url' => 'https://quotes.old.example/customers?edit=7'])->save();
         $cloud = Partner::factory()->create(['name' => 'Cloud Ltd']);
 
         $lease = Contract::factory()->automatic('2026-12-31', 12, 3, NoticeUnit::Months)->confidential()->create([
@@ -125,7 +125,7 @@ class SuiteTransferTest extends TestCase
             'start_date' => '2026-04-01', 'value_amount' => '7460.00', 'value_currency' => 'EUR', 'value_period' => 'one_time',
         ]);
         $draft->forceFill([
-            'source_app' => 'quotation-calculator', 'source_title' => 'Q-2026-0042 Toimiston remontti', 'source_url' => 'https://quotes.old.example/quotes/42',
+            'source_app' => 'quotation-calculator', 'source_id' => 'quote:42', 'source_title' => 'Q-2026-0042 Toimiston remontti', 'source_url' => 'https://quotes.old.example/quotes/42',
             'idempotency_key' => 'quotation-calculator:quote:42:contract', 'idempotency_user_id' => $maija->id, 'idempotency_fingerprint' => str_repeat('ab', 32),
         ])->save();
 
@@ -265,6 +265,7 @@ class SuiteTransferTest extends TestCase
             [$partner['name'], $partner['sourceApp'], $partner['sourceTitle'], $partner['sourceUrl']],
         );
         $this->assertNull($first['data']['partners'][1]['sourceApp']);
+        $this->assertSame(['customer:7', null, 'quote:42'], [$partner['sourceId'], $first['data']['partners'][1]['sourceId'], $draft['sourceId']]);
 
         // Into an empty installation, which has example data.
         $this->emptyInstallation();
@@ -373,6 +374,9 @@ class SuiteTransferTest extends TestCase
             'a missing direction' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [0 => ['valueDirection' => null]]]]),
             'a VAT rate over 100' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [0 => ['valueVatRate' => '100.01']]]]),
             'an invalid source app' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [3 => ['sourceApp' => 'Quotation Calculator']]]]),
+            'an invalid source id' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [3 => ['sourceId' => 'quote 42']]]]),
+            'an invalid source id of a partner' => fn (array $d) => array_replace_recursive($d, ['data' => ['partners' => [0 => ['sourceId' => str_repeat('1', 81)]]]]),
+            'a source id without its app' => fn (array $d) => array_replace_recursive($d, ['data' => ['partners' => [1 => ['sourceId' => 'customer:1']]]]),
             'a source link that is not a web address' => fn (array $d) => array_replace_recursive($d, ['data' => ['contracts' => [3 => ['sourceUrl' => 'javascript:alert(1)']]]]),
             'an invalid source app of a partner' => fn (array $d) => array_replace_recursive($d, ['data' => ['partners' => [0 => ['sourceApp' => 'Quotation Calculator']]]]),
             'a partner source link that is not a web address' => fn (array $d) => array_replace_recursive($d, ['data' => ['partners' => [0 => ['sourceUrl' => 'javascript:alert(1)']]]]),
@@ -476,6 +480,28 @@ class SuiteTransferTest extends TestCase
         $landlord = Partner::query()->where('name', 'Kiinteistö Oy Esimerkki')->sole();
         $this->assertSame('https://kiinteisto.example.com', $landlord->website, 'Links outside the suite stay.');
         $this->assertSame('https://quotes.new.example/customers?edit=7', $landlord->source_url);
+    }
+
+    public function test_an_export_of_a_version_without_the_ids_of_the_sources_is_still_read(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        $this->api('GET', '/api/suite/import', $this->token())->assertOk();
+        $this->fill();
+        $document = $this->export();
+        foreach (['partners', 'contracts'] as $table) {
+            foreach (array_keys($document['data'][$table]) as $i) {
+                unset($document['data'][$table][$i]['sourceId']);
+            }
+        }
+        $this->emptyInstallation();
+
+        $this->import($document)->assertOk();
+
+        $landlord = Partner::query()->where('name', 'Kiinteistö Oy Esimerkki')->sole();
+        $this->assertSame(['quotation-calculator', null], [$landlord->source_app, $landlord->source_id]);
+        $draft = Contract::query()->where('title', 'Toimiston remontti')->sole();
+        $this->assertNull($draft->source_id);
+        $this->assertSame(['app' => 'quotation-calculator', 'source' => 'quote:42'], $draft->origin(), 'The key of the request tells it.');
     }
 
     public function test_imported_reminders_are_not_sent_again(): void

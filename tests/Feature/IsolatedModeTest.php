@@ -7,6 +7,7 @@ use App\Mail\DeadlineReminder;
 use App\Mail\TestMail;
 use App\Models\Contract;
 use App\Models\DeadlineTask;
+use App\Models\Partner;
 use App\Models\ReminderDelivery;
 use App\Models\Setting;
 use App\Models\TrackedDocument;
@@ -42,7 +43,7 @@ class IsolatedModeTest extends TestCase
     private const PASSWORD = 'correct horse battery';
 
     private const SUITE_ENDPOINTS = [
-        'GET' => ['summary', 'feed', 'agenda', 'notifications', 'demo', 'export', 'import', 'directory', 'cashflow'],
+        'GET' => ['summary', 'feed', 'agenda', 'notifications', 'demo', 'export', 'import', 'directory', 'customer-records', 'cashflow'],
         'POST' => ['demo', 'import', 'contract-drafts'],
         'PUT' => ['demo/links'],
         'DELETE' => ['demo'],
@@ -68,7 +69,7 @@ class IsolatedModeTest extends TestCase
                 'oidc.local_login' => false,
                 'oidc.suite_url' => $this->server->url(),
                 'oidc.suite_internal_url' => $this->server->url(),
-                'oidc.directory_url' => $this->server->url(),
+                'oidc.directory_url' => $this->server->url().','.$this->server->url('/second'),
                 'oidc.task_urls' => $this->server->url(),
                 'oidc.documents_url' => $this->server->url(),
                 'mail.default' => 'smtp',
@@ -145,6 +146,10 @@ class IsolatedModeTest extends TestCase
         $this->post(route('contracts.tasks.store', $contract), [])->assertNotFound();
         $this->post(route('contracts.tracked-documents.store', $contract), [])->assertNotFound();
         $this->get(route('partners.create', ['lookup' => 'x']))->assertOk()->assertDontSee('data-directory-lookup', false);
+        $partner = Partner::factory()->create(['name' => 'Copied Oy']);
+        $partner->forceFill(['source_app' => 'customer-management', 'source_id' => 'customer:12', 'source_title' => 'Copied Oy', 'source_url' => 'https://customers.example.test/customers/12'])->save();
+        $this->get(route('partners.show', $partner))->assertOk()->assertSee('https://customers.example.test/customers/12')->assertDontSee('data-partner-current', false);
+        $this->get(route('partners.edit', ['partner' => $partner, 'current' => 1]))->assertOk()->assertDontSee('data-partner-current', false);
         $this->get(route('suite-bar'))->assertNoContent();
         $this->post(route('suite-bar.dismiss', 1))->assertNoContent();
         foreach (['en', 'fi'] as $language) {

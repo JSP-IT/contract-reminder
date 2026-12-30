@@ -55,10 +55,10 @@ class SuiteContractDraftController extends SuiteController
         if ($input === null) {
             return $this->problem(400, 'validation', $this->issues);
         }
-        $fingerprint = hash('sha256', 'POST '.self::PATH."\n".json_encode($input, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        $fingerprint = self::fingerprint($input);
 
         if ($key !== null && ($earlier = $drafts->earlier($user, $key)) !== null) {
-            return $this->replay($earlier, $fingerprint);
+            return $this->replay($earlier, $input);
         }
 
         try {
@@ -70,15 +70,26 @@ class SuiteContractDraftController extends SuiteController
                 throw $e;
             }
 
-            return $this->replay($earlier, $fingerprint);
+            return $this->replay($earlier, $input);
         }
 
         return $this->draft($contract, 201);
     }
 
-    private function replay(Contract $contract, string $fingerprint): JsonResponse
+    /** @param array<string, mixed> $input */
+    private static function fingerprint(array $input): string
     {
-        if (! hash_equals((string) $contract->idempotency_fingerprint, $fingerprint)) {
+        return hash('sha256', 'POST '.self::PATH."\n".json_encode($input, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    }
+
+    /** @param array<string, mixed> $input */
+    private function replay(Contract $contract, array $input): JsonResponse
+    {
+        if ($contract->source_id === null && is_array($input['source'])) {
+            // The draft was made before the other app told the id of its record: that alone is not another request.
+            unset($input['source']['id']);
+        }
+        if (! hash_equals((string) $contract->idempotency_fingerprint, self::fingerprint($input))) {
             return $this->problem(422, 'idempotency_key_reused');
         }
 
@@ -133,7 +144,7 @@ class SuiteContractDraftController extends SuiteController
      * partner page would not accept (an email address or phone number in another form) are left out rather than refused.
      *
      * @param  array<string, mixed>  $body
-     * @return array{title: string, reference: ?string, partner: array{name: string, business_id: ?string, contact_person: ?string, email: ?string, phone: ?string, address: ?string}|null, start_date: string, end_date: ?string, value: array{amount: string, currency: string, period: string}|null, notes: ?string, source: array{app: string, title: ?string, url: ?string}|null}|null
+     * @return array{title: string, reference: ?string, partner: array{name: string, business_id: ?string, contact_person: ?string, email: ?string, phone: ?string, address: ?string}|null, start_date: string, end_date: ?string, value: array{amount: string, currency: string, period: string}|null, notes: ?string, source: array{app: string, id?: string, title: ?string, url: ?string}|null}|null
      */
     private function input(array $body): ?array
     {
@@ -231,7 +242,7 @@ class SuiteContractDraftController extends SuiteController
         return $valid ? ['amount' => $amount, 'currency' => $currency, 'period' => $period] : null;
     }
 
-    /** @return array{app: string, title: ?string, url: ?string}|null */
+    /** @return array{app: string, id?: string, title: ?string, url: ?string}|null The id only when it was given. */
     private function source(mixed $source): ?array
     {
         if ($source === null) {
@@ -248,6 +259,11 @@ class SuiteContractDraftController extends SuiteController
             $this->fail('source.app', $this->issue('app'));
             $app = null;
         }
+        $id = $source['id'] ?? null;
+        if ($id !== null && (! is_string($id) || preg_match(self::KEY, $id) !== 1)) {
+            $this->fail('source.id', $this->issue('key'));
+            $id = null;
+        }
         $title = $this->text($source, 'title', 200, oneLine: true, path: 'source.');
         $url = $source['url'] ?? null;
         if ($url !== null && (! is_string($url) || ! self::webAddress($url))) {
@@ -255,7 +271,7 @@ class SuiteContractDraftController extends SuiteController
             $url = null;
         }
 
-        return $app === null ? null : ['app' => $app, 'title' => $title, 'url' => $url];
+        return $app === null ? null : ['app' => $app, ...($id === null ? [] : ['id' => $id]), 'title' => $title, 'url' => $url];
     }
 
     /** An absolute http or https address of at most 500 characters. */

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\SuiteAgendaController;
 use App\Http\Controllers\Api\SuiteCashflowController;
 use App\Http\Controllers\Api\SuiteContractDraftController;
+use App\Http\Controllers\Api\SuiteCustomerRecordsController;
 use App\Http\Controllers\Api\SuiteDemoController;
 use App\Http\Controllers\Api\SuiteDirectoryController;
 use App\Http\Controllers\Api\SuiteFeedController;
@@ -30,3 +31,5 @@ Route::post('/suite/contract-drafts', [SuiteContractDraftController::class, 'sto
 Route::get('/suite/directory', SuiteDirectoryController::class)->name('suite.directory');
 // The payments of the contracts' values, for the forecast of Cashflow Planner.
 Route::get('/suite/cashflow', SuiteCashflowController::class)->name('suite.cashflow');
+// The contracts of a customer, for the customer's page in Customer Management.
+Route::get('/suite/customer-records', SuiteCustomerRecordsController::class)->name('suite.customer-records');

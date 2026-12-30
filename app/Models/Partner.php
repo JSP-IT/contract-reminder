@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $notes
  * @property bool $demo Added by the suite demo (see App\Demo\SuiteDemo).
  * @property string|null $source_app The suite app the details were copied from, such as quotation-calculator.
+ * @property string|null $source_id The id of the record there, such as customer:12; null for partners copied before it was kept.
  * @property string|null $source_title The name of the record there.
  * @property string|null $source_url The address of the record there.
  */
@@ -54,6 +55,12 @@ class Partner extends Model
         $app = SuiteApps::name($this->source_app);
 
         return $this->source_title === null || $this->source_title === '' ? $app : $app.': '.$this->source_title;
+    }
+
+    /** The business ID for comparing: without spaces and case. */
+    public static function businessIdKey(?string $value): string
+    {
+        return mb_strtolower((string) preg_replace('/\s+/u', '', (string) $value));
     }
 
     /** @param Builder<Partner> $query */

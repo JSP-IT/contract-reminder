@@ -67,18 +67,20 @@ final class Settings
     }
 
     /**
-     * Internal base URL of the suite app whose directory the partner form searches (normally Quotation Calculator),
-     * without a trailing slash, or an empty string.
+     * Internal base URLs of the suite apps whose directories the partner form searches (SUITE_DIRECTORY_URL, normally
+     * Customer Management and Quotation Calculator), without trailing slashes, each once, in the order given.
+     *
+     * @return list<string>
      */
-    public static function directoryUrl(): string
+    public static function directoryUrls(): array
     {
-        return self::outbound('oidc.directory_url');
+        return self::urls('oidc.directory_url');
     }
 
     /** The partner form finds details in another app: SUITE_DIRECTORY_URL is set and single sign-on is on. */
     public static function directoryEnabled(): bool
     {
-        return self::enabled() && self::directoryUrl() !== '';
+        return self::enabled() && self::directoryUrls() !== [];
     }
 
     /**
@@ -89,9 +91,7 @@ final class Settings
      */
     public static function taskUrls(): array
     {
-        $urls = array_map(fn (string $url) => rtrim(trim($url), '/'), explode(',', self::outbound('oidc.task_urls')));
-
-        return array_values(array_unique(array_filter($urls, fn (string $url) => $url !== '')));
+        return self::urls('oidc.task_urls');
     }
 
     /** A contract's deadlines can be sent as tasks: SUITE_TASK_URLS is set and single sign-on is on. */
@@ -181,16 +181,12 @@ final class Settings
         if ($internal !== '' && ! self::isHttpUrl($internal)) {
             $problems[] = 'SUITE_INTERNAL_URL must start with https:// or http://.';
         }
-        $directory = self::directoryUrl();
-        if (str_contains($directory, ',')) {
-            $problems[] = 'SUITE_DIRECTORY_URL takes the address of one app.';
-        } elseif ($directory !== '' && ! self::isHttpUrl($directory)) {
-            $problems[] = 'SUITE_DIRECTORY_URL must start with https:// or http://.';
-        }
-        foreach (self::taskUrls() as $url) {
-            if (! self::isHttpUrl($url)) {
-                $problems[] = 'SUITE_TASK_URLS must be addresses that start with https:// or http://, separated by commas.';
-                break;
+        foreach (['SUITE_DIRECTORY_URL' => self::directoryUrls(), 'SUITE_TASK_URLS' => self::taskUrls()] as $name => $urls) {
+            foreach ($urls as $url) {
+                if (! self::isHttpUrl($url)) {
+                    $problems[] = $name.' must be addresses that start with https:// or http://, separated by commas.';
+                    break;
+                }
             }
         }
         $documents = self::documentsUrl();
@@ -210,6 +206,14 @@ final class Settings
     private static function outbound(string $key): string
     {
         return IsolatedMode::on() ? '' : (string) config($key);
+    }
+
+    /** @return list<string> The addresses of a setting that takes several, separated by commas. */
+    private static function urls(string $key): array
+    {
+        $urls = array_map(fn (string $url) => rtrim(trim($url), '/'), explode(',', self::outbound($key)));
+
+        return array_values(array_unique(array_filter($urls, fn (string $url) => $url !== '')));
     }
 
     private static function isHttpUrl(string $url): bool

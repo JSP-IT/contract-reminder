@@ -57,6 +57,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $created_by
  * @property bool $demo Added by the suite demo (see App\Demo\SuiteDemo).
  * @property string|null $source_app The suite app a draft was made from (POST /api/suite/contract-drafts).
+ * @property string|null $source_id The id of the record there, such as quote:42, when the app gave it.
  * @property string|null $source_title The title of the record there, e.g. a quotation's number and title.
  * @property string|null $source_url The address of the record there.
  * @property string|null $idempotency_key The caller's Idempotency-Key of the request that made the draft.
@@ -223,6 +224,26 @@ class Contract extends Model
         return $this->source_title === null || $this->source_title === ''
             ? __('contracts.source', ['app' => $app])
             : __('contracts.source_title', ['app' => $app, 'title' => $this->source_title]);
+    }
+
+    /**
+     * The record of another suite app that the contract was made from, by its id there, or null when that is not known.
+     * A draft of an app that gives no id has it in the documented key of its request:
+     * `quotation-calculator:quote:42:contract`.
+     *
+     * @return array{app: string, source: string}|null
+     */
+    public function origin(): ?array
+    {
+        if ($this->source_app === null) {
+            return null;
+        }
+        $id = $this->source_id;
+        if ($id === null && preg_match('/^'.preg_quote($this->source_app, '/').':([a-z-]+:\d+):contract$/', (string) $this->idempotency_key, $m) === 1) {
+            $id = $m[1];
+        }
+
+        return $id === null ? null : ['app' => $this->source_app, 'source' => $id];
     }
 
     /**

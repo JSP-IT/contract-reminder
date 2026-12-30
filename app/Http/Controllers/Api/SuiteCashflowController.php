@@ -16,7 +16,8 @@ use Illuminate\Http\Request;
  * GET /api/suite/cashflow?from=YYYY-MM-DD&to=YYYY-MM-DD: the payments that the contracts' values bring from `from` to
  * `to`, for the forecast of Cashflow Planner in Business Suite. One item per payment, with the same permissions as
  * the contract pages: every role sees the values, and a confidential contract only its owner, its creator and the
- * administrators. See App\Cashflow\ContractPayments for which contracts pay and when.
+ * administrators. See App\Cashflow\ContractPayments for which contracts pay and when. A contract that was made from a
+ * record of another app, such as a quotation, tells it in `origin`, so that the same income is not counted twice.
  *
  * The endpoint follows the JSP-IT interoperability standard 1.0.0: errors are {"error", "message"} with the message in
  * the language of Accept-Language.
@@ -78,7 +79,7 @@ class SuiteCashflowController extends SuiteController
             ->lazyById(200);
     }
 
-    /** @return list<array{id: string, source: string, direction: string, date: string, amount: string, vat: string|null, title: string, counterparty: string, status: string, probability: null, url: string}> */
+    /** @return list<array{id: string, source: string, direction: string, date: string, amount: string, vat: string|null, title: string, counterparty: string, status: string, probability: null, url: string, origin?: array{app: string, source: string}}> */
     private function items(Contract $contract, ContractPayments $payments, CarbonImmutable $from, CarbonImmutable $to): array
     {
         $dates = $payments->dates($contract, $from, $to);
@@ -97,6 +98,8 @@ class SuiteCashflowController extends SuiteController
         };
         $url = Settings::baseUrl().route('contracts.show', $contract, false);
 
+        $origin = $contract->origin();
+
         return array_map(fn (CarbonImmutable $date) => [
             'id' => $recurring ? $source.':'.$date->toDateString() : $source,
             'source' => $source,
@@ -109,7 +112,7 @@ class SuiteCashflowController extends SuiteController
             'status' => $status,
             'probability' => null,
             'url' => $url,
-        ], $dates);
+        ] + ($origin === null ? [] : ['origin' => $origin]), $dates);
     }
 
     /** The answer of person() (401, 403 or 503) in the shape of the interoperability standard. */
