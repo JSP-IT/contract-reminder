@@ -72,9 +72,10 @@ final class ContractDrafts
 
     /**
      * The partner for the other party: the first partner (by id) that is linked to the same record of the other app;
-     * otherwise the first one with the same business ID, compared without spaces and case; otherwise the first partner with the same name, compared without case and extra spaces, whose business
-     * ID is empty or the same; otherwise a new partner with the details, linked to the record. A found partner stays as
-     * it is, without a link too. Partners of the example data are never used.
+     * otherwise the first one with the same business ID, compared without spaces and case; otherwise the first partner
+     * with the same name, compared without case and extra spaces, whose business ID is empty or the same and which is not
+     * linked to another record of that app; otherwise a new partner with the details, linked to the record. A found
+     * partner stays as it is, without a link too. Partners of the example data are never used.
      *
      * @param  array{name: string, business_id: ?string, contact_person: ?string, email: ?string, phone: ?string, address: ?string, app?: string, id?: string}  $details
      */
@@ -96,7 +97,8 @@ final class ContractDrafts
         $match = $own ?? ($id === null ? null : $partners->first(fn (Partner $p) => $p->source_app === $app && $p->source_id === $id))
             ?? ($businessId === '' ? null : $partners->first(fn (Partner $p) => Partner::businessIdKey($p->business_id) === $businessId))
             ?? $partners->first(fn (Partner $p) => self::name($p->name) === $name
-                && in_array(Partner::businessIdKey($p->business_id), ['', $businessId], true));
+                && in_array(Partner::businessIdKey($p->business_id), ['', $businessId], true)
+                && ($id === null || $p->source_id === null || $p->source_app !== $app));
         if ($match !== null) {
             return Partner::query()->findOrFail($match->id);
         }

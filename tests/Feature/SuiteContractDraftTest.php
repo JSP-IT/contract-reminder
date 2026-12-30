@@ -268,6 +268,22 @@ class SuiteContractDraftTest extends TestCase
         $this->actingAs($this->viewer())->get(route('partners.show', $new))->assertOk()->assertSee('data-partner-source', false)->assertSee('Brand New Oy');
     }
 
+    public function test_a_namesake_linked_to_another_customer_is_not_used(): void
+    {
+        $this->install();
+        $token = $this->tokenFor($this->editor());
+        $namesake = Partner::factory()->create(['name' => 'Matti Example', 'business_id' => null]);
+        $namesake->forceFill(['source_app' => 'customer-management', 'source_id' => 'customer:9'])->save();
+        $partnerOf = fn (array $reference): ?Partner => $this->draftOf($this->send($token, $this->body(['partner' => ['name' => 'Matti Example'] + $reference]))->assertCreated())->partner;
+
+        $new = $partnerOf(['app' => 'customer-management', 'id' => 'customer:12']);
+        $this->assertNotSame($namesake->id, $new?->id);
+        $this->assertSame('customer:12', $new?->source_id);
+        // A customer of another app, or one without a reference, may be the same.
+        $this->assertSame($namesake->id, $partnerOf(['app' => 'quotation-calculator', 'id' => 'customer:12'])?->id);
+        $this->assertSame($namesake->id, $partnerOf([])?->id);
+    }
+
     public function test_a_reference_to_a_partner_here_is_that_partner(): void
     {
         $this->install();

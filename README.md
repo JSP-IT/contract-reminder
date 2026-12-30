@@ -575,8 +575,9 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   draft is income, as the partner is a customer; the person can change that before activating it. `partner` can also
   have `app` and `id` together, the customer's record in the directory (such as `customer-management` and
   `customer:12`). An existing partner that is linked to that record is used first, then one with the same business ID,
-  then one with the same name and no other business ID; otherwise a new partner is added, linked to the record. An
-  existing partner is never changed, not even to add the link, and demo partners are never used. `contract-reminder` and
+  then one with the same name, no other business ID and no link to another customer of that app; otherwise a new partner
+  is added, linked to the record. An existing partner is never changed, not even to add the link, and demo partners are
+  never used. `contract-reminder` and
   `partner:3` mean the partner here that the other app's customer was copied from. The draft is owned by the person
   who sent the request. It answers 201 with
   `{"contract": 1, "app": "contract-reminder", "draft": {"id": "contract:12", "title": …, "status": "draft", "url": …, "partner": {"id": "partner:3", "name": …}}}`,
