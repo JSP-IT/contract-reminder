@@ -29,6 +29,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - The link to the customer on a partner's page is called **In another app** instead of **Copied from**, as a partner can
   now have it without its details being copied.
+- The example data fits with that of the other apps in Business Suite: the example customer has a business ID, so Customer
+  Management finds its contracts, and the contract draft tells the forecast which example quotation it was made from.
 
 ### Security
 

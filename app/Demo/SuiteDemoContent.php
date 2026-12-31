@@ -83,8 +83,8 @@ final class SuiteDemoContent
         $storage = $this->partner($this->t('Varastohotelli Oy', 'Storage Hotel Ltd'), null, 'varaukset@example.net');
         $coffee = $this->partner($this->t('Kahvihetki Oy', 'Coffee Break Ltd'), null, 'myynti@example.org');
         $backup = $this->partner($this->t('Varmuuskopio Oy', 'Safe Backup Ltd'), null, 'support@example.com');
-        // A customer.
-        $housing = $this->partner($this->t('Asunto Oy Koivurinne', 'Koivurinne Housing Company'), 'Anna Laine', 'anna.laine@example.com', $this->t('Koivurinteentie 4, 02100 Espoo', 'Koivurinteentie 4, 02100 Espoo, Finland'));
+        // A customer. By the invented business ID, the same as in the other apps, Customer Management finds its contracts.
+        $housing = $this->partner($this->t('Asunto Oy Koivurinne', 'Koivurinne Housing Company'), 'Anna Laine', 'anna.laine@example.com', $this->t('Koivurinteentie 4, 02100 Espoo', 'Koivurinteentie 4, 02100 Espoo, Finland'), '0000001-9');
 
         // Overdue: the notice deadline was five days ago, before the renewal, and nobody has acted on it yet.
         $printer = $this->contract($me, [
@@ -363,9 +363,9 @@ final class SuiteDemoContent
         return $category;
     }
 
-    private function partner(string $name, ?string $contact, string $email, ?string $address = null): Partner
+    private function partner(string $name, ?string $contact, string $email, ?string $address = null, ?string $businessId = null): Partner
     {
-        $partner = new Partner(['name' => $name, 'contact_person' => $contact, 'email' => $email, 'address' => $address]);
+        $partner = new Partner(['name' => $name, 'business_id' => $businessId, 'contact_person' => $contact, 'email' => $email, 'address' => $address]);
         $partner->forceFill(['demo' => true])->save();
 
         return $partner;

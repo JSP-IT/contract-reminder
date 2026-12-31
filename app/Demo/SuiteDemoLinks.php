@@ -82,7 +82,13 @@ final class SuiteDemoLinks
     public static function set(array $links): void
     {
         if (isset($links['quotation-clubroom'])) {
-            Contract::query()->where('demo', true)->where('source_app', 'quotation-calculator')->update(['source_url' => $links['quotation-clubroom']]);
+            // The number at the end of the address is the quotation's id there. By it Cashflow Planner sees that the contract
+            // takes the place of the quotation (Contract::origin()), so that the sale is in the forecast once.
+            $path = (string) parse_url($links['quotation-clubroom'], PHP_URL_PATH);
+            Contract::query()->where('demo', true)->where('source_app', 'quotation-calculator')->update([
+                'source_url' => $links['quotation-clubroom'],
+                'source_id' => preg_match('#/(\d{1,18})/?$#', $path, $m) === 1 ? 'quote:'.$m[1] : null,
+            ]);
         }
         if (isset($links['document-clubroom-insurance'])) {
             TrackedDocument::query()->where('demo', true)->where('document_id', SuiteDemoContent::INSURANCE_ID)->update(['url' => $links['document-clubroom-insurance']]);
