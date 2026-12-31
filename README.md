@@ -596,12 +596,15 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   case-insensitively; `limit` defaults to 20. Missing details are empty strings, `url` is the partner's page and
   `name` is the application's name in the language of `Accept-Language`. Notes and websites are not shared. An
   invalid `q` or `limit` gives 400 `{"error": "validation", "message": …}`.
-- **Records of a customer.** `GET /api/suite/customer-records?customer=<id>&businessId=<business ID>&limit=<1-50>` (any
-  role, with the same tokens) lists the contracts of a customer of Customer Management, for the customer's page there:
+- **Records of a customer.** `GET /api/suite/customer-records?customer=<id>&businessId=<business ID>&refs=<app>/<id>,…&limit=<1-50>`
+  (any role, with the same tokens) lists the contracts of a customer of Customer Management, for the customer's page there:
   `{"contract": 1, "app": "contract-reminder", "name": "Contract Reminder", "total": 1, "items": [{"id": "contract:12", "kind": "contract", "title": …, "status": "active", "statusText": "Active", "date": "2026-12-14", "url": …}]}`.
   `customer` (required, such as `customer:12`) finds the partners that are linked to that customer (copied from it,
   linked on their page or added with a contract draft), and `businessId` (at most 50 characters) those with the same
-  business ID, compared without spaces and case. A name alone is never enough. Only the contracts that the person sees here are given and counted in `total`, so nobody learns of a
+  business ID, compared without spaces and case. `refs` tells the other records that Customer Management knows to be the
+  same customer, at most 50, such as `contract-reminder/partner:5,quotation-calculator/customer:3`: it finds this app's partner
+  of that id and the partners that are linked to that record of another app. That is how a partner that was imported to
+  Customer Management is found without a business ID. A name alone is never enough. Only the contracts that the person sees here are given and counted in `total`, so nobody learns of a
   confidential contract of others. `date` is the start date, the newest are first, `status` is `draft`, `active`, `notice_given`,
   `ended` or `archived` and there are no amounts. `limit` defaults to 20. An invalid value gives 400
   `{"error": "validation", "message": …}`.

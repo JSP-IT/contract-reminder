@@ -20,7 +20,7 @@ All notable changes to this project are documented in this file. The format is b
 - Contract drafts can tell the customer's record in the directory (`partner.app` and `partner.id`). A partner with the
   same link is used first, then the business ID and the name as before, and a new partner keeps the link.
 - `GET /api/suite/customer-records` gives the contracts of a customer to Customer Management, only those that the person
-  may see here.
+  may see here. The contracts of a partner that was imported there from this app are found also without a business ID.
 - The cash flow tells the quotation that a contract was made from (`origin`), so that Cashflow Planner can count the
   same sale once.
 - Customer Management, Project Management and Invoicing have their Finnish names in the Finnish texts.
