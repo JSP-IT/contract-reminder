@@ -373,6 +373,7 @@ class SuiteDemoTest extends TestCase
         }
 
         $this->assertSame('https://quotes.example.test/quotes/5', $draft->refresh()->source_url);
+        $this->assertSame(['app' => 'quotation-calculator', 'source' => 'quote:5'], $draft->origin());
         $this->assertSame($long, $draft->trackedDocuments()->sole()->url);
         $this->assertSame('http://checklists.localhost:8080/checklists/3', $lease->deadlineTasks()->sole()->task_url);
         $this->assertSame([null, null, null], [$real->refresh()->source_url, $task->refresh()->task_url, $document->refresh()->url]);
@@ -385,10 +386,29 @@ class SuiteDemoTest extends TestCase
         $this->get(route('contracts.show', $lease))->assertOk()->assertSee('href="http://checklists.localhost:8080/checklists/3"', false);
         $this->assertCount($asked, $this->provider->requestedUrls);
 
+        // The forecast tells which quotation the draft takes the place of, and an address without a number tells nothing.
+        $forecast = fn () => collect($this->getJson('/api/suite/cashflow?'.http_build_query(['from' => now()->toDateString(), 'to' => now()->addDays(90)->toDateString()]), ['Authorization' => 'Bearer '.$token])
+            ->assertOk()->json('items'))->where('source', 'contract:'.$draft->id)->values();
+        $this->assertSame([['app' => 'quotation-calculator', 'source' => 'quote:5']], $forecast()->pluck('origin')->all());
+        $this->putLinks($token, '{"links": {"quotation-clubroom": "https://quotes.example.test/quotes?id=5"}}')->assertOk();
+        $this->assertCount(1, $forecast());
+        $this->assertArrayNotHasKey('origin', $forecast()->first());
+
         // A fresh set has no links until they are brought again.
         $this->demo('POST', $token, [], 'en')->assertOk();
         $this->assertSame(0, Contract::query()->where('demo', true)->whereNotNull('source_url')->count());
         $this->assertSame(0, DeadlineTask::query()->whereNotNull('task_url')->count() + TrackedDocument::query()->whereNotNull('url')->count());
+    }
+
+    public function test_customer_management_finds_the_example_contracts_by_the_business_id_of_its_example_customer(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        $token = $this->adminToken();
+        foreach (['en' => ['Club room renovation', 'Property maintenance agreement'], 'fi' => ['Kerhohuoneen remontti', 'Kiinteistön huoltosopimus']] as $language => $titles) {
+            $this->demo('POST', $token, [], $language)->assertOk();
+            $found = $this->getJson('/api/suite/customer-records?customer=customer:1&businessId=0000001-9', ['Authorization' => 'Bearer '.$token])->assertOk()->json('items');
+            $this->assertSame($titles, array_column($found, 'title'));
+        }
     }
 
     public function test_links_need_the_admin_role_and_the_right_shape(): void
