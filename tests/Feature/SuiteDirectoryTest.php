@@ -208,7 +208,7 @@ class SuiteDirectoryTest extends TestCase
         $partner = Partner::query()->where('name', 'Northwind Facilities Oy')->sole();
         $this->assertSame(['quotation-calculator', 'Northwind Facilities Oy', self::QUOTES.'/customers?edit=7'], [$partner->source_app, $partner->source_title, $partner->source_url]);
 
-        $this->get(route('partners.show', $partner))->assertOk()->assertSee('Copied from')
+        $this->get(route('partners.show', $partner))->assertOk()->assertSee('In another app')
             ->assertSee('href="'.e(self::QUOTES.'/customers?edit=7').'"', false)->assertSee('Quotation Calculator: Northwind Facilities Oy');
         // Editing does not change the link.
         $this->put(route('partners.update', $partner), ['name' => 'Northwind Oy', 'source_app' => 'other', 'source_url' => 'https://evil.example'])->assertRedirect();
@@ -531,8 +531,107 @@ class SuiteDirectoryTest extends TestCase
         // A partner copied before the id was kept has nothing to ask with.
         $partner->forceFill(['source_id' => null])->save();
         $this->directoryRequests = [];
-        $this->get(route('partners.show', $partner))->assertOk()->assertSee('Copied from')->assertDontSee('data-partner-current', false);
+        $this->get(route('partners.show', $partner))->assertOk()->assertSee('In another app')->assertDontSee('data-partner-current', false);
         $this->get(route('partners.edit', ['partner' => $partner, 'current' => 1]))->assertOk()->assertDontSee('data-partner-current', false);
         $this->assertSame([], $this->directoryRequests);
+    }
+
+    public function test_a_partner_is_linked_to_a_customer_of_another_app_without_changing_its_details(): void
+    {
+        $this->installBoth(self::managed());
+        $partner = Partner::factory()->create(['name' => 'Northwind Old Name', 'business_id' => '1234567-8', 'email' => 'own@example.com', 'phone' => null, 'notes' => 'Our own note']);
+        $details = $partner->fresh()?->only($partner->getFillable());
+
+        $this->signedIn($this->editor(['locale' => 'en']))->get(route('partners.show', $partner))->assertOk()
+            ->assertSee('href="'.route('partners.link', $partner).'"', false)->assertDontSee('data-partner-unlink', false);
+        $this->get(route('partners.link', $partner))->assertOk()->assertSee('value="1234567-8"', false)->assertDontSee('data-directory-entry', false);
+        $this->assertSame([], $this->directoryRequests, 'Nothing is asked before a search.');
+
+        $page = $this->get(route('partners.link', ['partner' => $partner, 'lookup' => '1234567-8']))->assertOk()
+            ->assertSee('Northwind Group Oy')->assertSee('Northwind Facilities Oy')
+            ->assertSee('aria-label="Link to Northwind Group Oy in Customer Management"', false)->assertDontSee('Use these details');
+        $this->assertSame(3, substr_count($page->getContent(), 'data-directory-entry'));
+
+        // Both apps have a customer:7. The reference is that of the chosen app's answer, whatever the browser sends beside.
+        $this->put(route('partners.link.store', $partner), ['lookup' => '1234567-8', 'from' => 'customer-management', 'pick' => 'customer:7',
+            'name' => 'Hacked', 'source_url' => 'https://evil.example'])->assertRedirect(route('partners.show', $partner))
+            ->assertSessionHas('status', 'Partner linked to Northwind Group Oy in Customer Management. Its details here did not change.');
+        $partner->refresh();
+        $this->assertSame($details, $partner->only($partner->getFillable()));
+        $link = ['customer-management', 'customer:7', 'Northwind Group Oy', self::CUSTOMERS.'/customers/7'];
+        $this->assertSame($link, [$partner->source_app, $partner->source_id, $partner->source_title, $partner->source_url]);
+        $this->get(route('partners.show', $partner))->assertOk()->assertSee('Customer Management: Northwind Group Oy')->assertSee('Get the current details')
+            ->assertSee('data-partner-unlink', false)->assertDontSee('data-partner-link', false);
+
+        // A link is not replaced by accident.
+        $this->get(route('partners.link', $partner))->assertRedirect(route('partners.show', $partner))->assertSessionHas('error', __('partners.link.already', [], 'en'));
+        $this->put(route('partners.link.store', $partner), ['lookup' => 'north', 'from' => 'quotation-calculator', 'pick' => 'customer:7'])->assertSessionHas('error');
+        $this->assertSame($link, [$partner->refresh()->source_app, $partner->source_id, $partner->source_title, $partner->source_url]);
+
+        // Removing asks nothing from the other apps and keeps the details.
+        $asked = count($this->directoryRequests);
+        $this->delete(route('partners.link.destroy', $partner))->assertRedirect(route('partners.show', $partner))->assertSessionHas('status', __('partners.link.removed', [], 'en'));
+        $partner->refresh();
+        $this->assertSame([null, null, null, null], [$partner->source_app, $partner->source_id, $partner->source_title, $partner->source_url]);
+        $this->assertSame($details, $partner->only($partner->getFillable()));
+        $this->assertCount($asked, $this->directoryRequests);
+        $this->get(route('partners.show', $partner))->assertOk()->assertSee('data-partner-link', false)->assertDontSee('data-partner-source', false);
+    }
+
+    public function test_linking_needs_the_permission_to_edit_partners_and_the_directory_setting(): void
+    {
+        $this->installBoth(self::managed());
+        $partner = $this->copied();
+        $plain = Partner::factory()->create();
+        $choice = ['lookup' => 'north', 'from' => 'customer-management', 'pick' => 'customer:7'];
+
+        $this->get(route('partners.link', $plain))->assertRedirect(route('login', ['next' => '/partners/'.$plain->id.'/link']));
+        $this->signedIn($this->viewer());
+        $this->get(route('partners.show', $partner))->assertOk()->assertDontSee('data-partner-unlink', false);
+        $this->get(route('partners.show', $plain))->assertOk()->assertDontSee('data-partner-link', false);
+        $this->get(route('partners.link', $plain))->assertForbidden();
+        $this->put(route('partners.link.store', $plain), $choice)->assertForbidden();
+        $this->delete(route('partners.link.destroy', $partner))->assertForbidden();
+
+        // Without the setting nothing can be linked, but a link can be removed.
+        config(['oidc.directory_url' => '']);
+        $this->signedIn($this->editor());
+        $this->get(route('partners.show', $plain))->assertOk()->assertDontSee('data-partner-link', false);
+        $this->get(route('partners.link', $plain))->assertNotFound();
+        $this->put(route('partners.link.store', $plain), $choice)->assertNotFound();
+        $this->assertNull($plain->refresh()->source_app);
+        $this->get(route('partners.show', $partner))->assertOk()->assertSee('data-partner-unlink', false);
+        $this->delete(route('partners.link.destroy', $partner))->assertRedirect(route('partners.show', $partner));
+        $this->assertNull($partner->refresh()->source_app);
+        $this->assertSame([], $this->directoryRequests);
+    }
+
+    public function test_a_partner_stays_unlinked_when_the_customer_is_not_found_or_the_other_app_fails(): void
+    {
+        $this->installBoth(self::managed());
+        $partner = Partner::factory()->create(['name' => 'Northwind']);
+        $this->signedIn($this->editor(['locale' => 'fi']));
+        $page = route('partners.link', ['partner' => $partner, 'lookup' => 'north']);
+        $choice = ['lookup' => 'north', 'from' => 'customer-management', 'pick' => 'customer:7'];
+
+        foreach ([['pick' => 'customer:404'], ['pick' => ['customer:7']], ['pick' => null], ['from' => 'another-app'], ['from' => null]] as $wrong) {
+            $this->put(route('partners.link.store', $partner), $wrong + $choice)->assertRedirect($page)->assertSessionHas('error', __('partners.link.failed', [], 'fi'));
+        }
+        $this->installBoth(null);
+        $this->put(route('partners.link.store', $partner), $choice)->assertRedirect($page)->assertSessionHas('error');
+        $this->get($page)->assertOk()->assertSee('Kumppania ei linkitetty')->assertSee('Yhteen sovellukseen ei juuri nyt saada yhteyttä')->assertSee('Northwind Facilities Oy');
+        $this->answer = null;
+        $this->get($page)->assertOk()->assertSee('Kumppani ei muuttunut.')->assertSee('Yritä uudelleen')->assertDontSee('täytä tiedot itse');
+        $this->installBoth(['error' => 'invalid_token'], 401);
+        $this->status = 401;
+        $this->get($page)->assertOk()->assertSee('next=%2Fpartners%2F'.$partner->id.'%2Flink%3Flookup%3Dnorth"', false);
+        $this->assertNull($partner->refresh()->source_app);
+
+        // A partner that was copied before the id was kept can be linked.
+        [$this->status, $this->managed, $this->managedStatus] = [200, self::managed(), 200];
+        $partner->forceFill(['source_app' => 'customer-management', 'source_title' => 'Northwind', 'source_url' => self::CUSTOMERS.'/customers/7'])->save();
+        $this->get(route('partners.show', $partner))->assertOk()->assertSee('data-partner-link', false)->assertSee('data-partner-unlink', false);
+        $this->put(route('partners.link.store', $partner), $choice)->assertSessionHas('status');
+        $this->assertSame('customer:7', $partner->refresh()->source_id);
     }
 }

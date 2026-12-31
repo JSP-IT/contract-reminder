@@ -10,49 +10,10 @@
                 <x-field name="lookup" type="search" :label="__('partners.lookup.label')" :value="$lookup" :hint="__('partners.lookup.help')" maxlength="100" autocomplete="off" class="min-w-64 flex-1" />
                 <button type="submit" class="btn btn-secondary">{{ __('partners.lookup.search') }}</button>
             </form>
-            @if ($answers !== null)
-                @php($problem = $answers->problem())
-                @if ($picked !== null)
-                    <p class="alert-success alert" role="status">{{ __('partners.lookup.filled', ['app' => $picked->appName]) }}</p>
-                @elseif ($problem !== null)
-                    <div class="alert-warning alert" role="status">
-                        <p>{{ __($answers->ok() === [] ? 'partners.lookup.errors.'.$problem : 'partners.lookup.partial.'.$problem) }}</p>
-                        @if ($problem === \App\Directory\DirectoryResult::SIGN_IN)
-                            <a href="{{ route('oidc.login', ['next' => route('partners.create', ['lookup' => $lookup], false)]) }}" class="btn btn-secondary btn-sm mt-2">{{ __('partners.lookup.sign_in_link') }}</a>
-                        @elseif ($problem === \App\Directory\DirectoryResult::UNREACHABLE)
-                            <a href="{{ route('partners.create', ['lookup' => $lookup]) }}" class="btn btn-secondary btn-sm mt-2">{{ __('partners.lookup.retry') }}</a>
-                        @endif
-                    </div>
-                @endif
-                @if ($picked === null)
-                    @if ($pickMissing)
-                        <p class="alert-warning alert" role="status">{{ __('partners.lookup.gone') }}</p>
-                    @endif
-                    @foreach ($answers->ok() as $result)
-                        <p class="sr-only" role="status">{{ __('partners.lookup.count', ['count' => count($result->entries), 'app' => $result->appName]) }}</p>
-                        @if (count($answers->results) > 1)
-                            <h3 class="text-sm font-semibold">{{ $result->appName }}</h3>
-                        @endif
-                        @if ($result->entries === [])
-                            <p class="text-sm text-slate-600">{{ __('partners.lookup.none', ['app' => $result->appName]) }}</p>
-                        @else
-                            <ul class="divide-y divide-slate-100" aria-label="{{ __('partners.lookup.results', ['app' => $result->appName]) }}">
-                                @foreach ($result->entries as $entry)
-                                    <li class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm" data-directory-entry>
-                                        <div>
-                                            <p class="font-medium">{{ $entry->name }}</p>
-                                            @if ($entry->meta() !== '')
-                                                <p class="text-slate-600">{{ $entry->meta() }}</p>
-                                            @endif
-                                        </div>
-                                        <a href="{{ route('partners.create', ['lookup' => $lookup, 'from' => $result->app, 'pick' => $entry->id]) }}" class="btn btn-secondary btn-sm"
-                                           aria-label="{{ __('partners.lookup.use_named', ['name' => $entry->name]) }}">{{ __('partners.lookup.use') }}</a>
-                                    </li>
-                                @endforeach
-                            </ul>
-                        @endif
-                    @endforeach
-                @endif
+            @if ($picked !== null)
+                <p class="alert-success alert" role="status">{{ __('partners.lookup.filled', ['app' => $picked->appName]) }}</p>
+            @elseif ($answers !== null)
+                @include('partners._found', ['again' => route('partners.create', ['lookup' => $lookup], false)])
             @endif
         </section>
     @endif

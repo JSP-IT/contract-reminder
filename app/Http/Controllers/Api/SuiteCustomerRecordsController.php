@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 
 /**
  * GET /api/suite/customer-records?customer=&businessId=&limit=: the contracts of a customer, for the customer's page in
- * Customer Management. The customer's partners here are those that were copied from that customer, and those with the same
+ * Customer Management. The customer's partners here are those that are linked to that customer, and those with the same
  * business ID; a name alone is never enough. Read only, with the same permissions as the contract pages: a confidential
  * contract is given, and counted in `total`, only for its owner, its creator and the administrators.
  *

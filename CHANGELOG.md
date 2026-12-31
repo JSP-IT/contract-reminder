@@ -14,11 +14,21 @@ All notable changes to this project are documented in this file. The format is b
 - A partner that was copied from another app keeps the customer's id there. **Get the current details** on the partner's
   page shows what the other app has now, also when the customer has been archived or combined with another there. Nothing
   changes before you save.
+- **Link to a customer in another app** on the page of a partner that is already here: search the customer in the other
+  apps and link the partner to it, or remove the link. The partner's own details do not change. Only for the people who
+  may edit partners.
+- Contract drafts can tell the customer's record in the directory (`partner.app` and `partner.id`). A partner with the
+  same link is used first, then the business ID and the name as before, and a new partner keeps the link.
 - `GET /api/suite/customer-records` gives the contracts of a customer to Customer Management, only those that the person
   may see here.
 - The cash flow tells the quotation that a contract was made from (`origin`), so that Cashflow Planner can count the
   same sale once.
 - Customer Management, Project Management and Invoicing have their Finnish names in the Finnish texts.
+
+### Changed
+
+- The link to the customer on a partner's page is called **In another app** instead of **Copied from**, as a partner can
+  now have it without its details being copied.
 
 ### Security
 

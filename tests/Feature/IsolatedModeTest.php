@@ -150,6 +150,9 @@ class IsolatedModeTest extends TestCase
         $partner->forceFill(['source_app' => 'customer-management', 'source_id' => 'customer:12', 'source_title' => 'Copied Oy', 'source_url' => 'https://customers.example.test/customers/12'])->save();
         $this->get(route('partners.show', $partner))->assertOk()->assertSee('https://customers.example.test/customers/12')->assertDontSee('data-partner-current', false);
         $this->get(route('partners.edit', ['partner' => $partner, 'current' => 1]))->assertOk()->assertDontSee('data-partner-current', false);
+        $this->get(route('partners.link', ['partner' => $partner, 'lookup' => 'x']))->assertNotFound();
+        $this->put(route('partners.link.store', $partner), ['lookup' => 'x', 'from' => 'customer-management', 'pick' => 'customer:1'])->assertNotFound();
+        $this->delete(route('partners.link.destroy', $partner))->assertRedirect(route('partners.show', $partner));
         $this->get(route('suite-bar'))->assertNoContent();
         $this->post(route('suite-bar.dismiss', 1))->assertNoContent();
         foreach (['en', 'fi'] as $language) {

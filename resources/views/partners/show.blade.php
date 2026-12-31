@@ -35,6 +35,18 @@
                     </dd>
                 @endif
             </dl>
+            @can('update', $partner)
+                @if ($partner->source_id === null && \App\Directory\Directory::enabled())
+                    <p class="mt-4"><a href="{{ route('partners.link', $partner) }}" class="btn btn-secondary btn-sm" data-partner-link>{{ __('partners.link.open') }}</a></p>
+                @endif
+                @if ($partner->source_app !== null)
+                    <form method="POST" action="{{ route('partners.link.destroy', $partner) }}" class="mt-4" data-confirm="{{ __('partners.link.remove_confirm') }}" data-partner-unlink>
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-secondary btn-sm">{{ __('partners.link.remove') }}</button>
+                    </form>
+                @endif
+            @endcan
             @can('delete', $partner)
                 <form method="POST" action="{{ route('partners.destroy', $partner) }}" class="mt-6" data-confirm="{{ __('partners.delete_confirm') }}">
                     @csrf

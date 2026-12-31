@@ -69,6 +69,10 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
     Route::get('/deadlines', DeadlineController::class)->name('deadlines');
     Route::get('/calendar', CalendarController::class)->name('calendar');
     Route::resource('partners', PartnerController::class);
+    // The customer that the partner is in another suite app (SUITE_DIRECTORY_URL); linking answers 404 while that is off.
+    Route::get('/partners/{partner}/link', [PartnerController::class, 'link'])->name('partners.link');
+    Route::put('/partners/{partner}/link', [PartnerController::class, 'storeLink'])->name('partners.link.store')->middleware('throttle:30,1');
+    Route::delete('/partners/{partner}/link', [PartnerController::class, 'destroyLink'])->name('partners.link.destroy');
 
     Route::get('/account', [AccountController::class, 'edit'])->name('account');
     Route::put('/account', [AccountController::class, 'update'])->name('account.update');
