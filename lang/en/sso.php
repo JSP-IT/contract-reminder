@@ -89,6 +89,7 @@ return [
     'customer_records' => [
         'customer' => 'customer must be an id: 1 to 80 letters, digits or the characters _ . : -',
         'business_id' => 'businessId must be at most :max characters.',
+        'refs' => 'refs must be at most :max records as app/id, separated by commas.',
     ],
     'cashflow' => [
         'invalid_range' => 'from and to must be days (YYYY-MM-DD), with to not before from and at most :max days after it.',

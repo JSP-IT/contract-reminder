@@ -78,6 +78,11 @@ class SuiteCustomerRecordsTest extends TestCase
         }
         $this->records($token, ['customer' => 'customer:12', 'businessId' => str_repeat('1', 51)])->assertStatus(400)
             ->assertExactJson(['error' => 'validation', 'message' => 'businessId must be at most 50 characters.']);
+        $many = implode(',', array_map(fn (int $i) => 'timesheet/customer:'.$i, range(1, 51)));
+        foreach (['customer:3', 'contract-reminder/', '/partner:3', 'Contract/partner:3', 'contract-reminder/partner 3', 'contract-reminder/partner:3/4', 'contract-reminder/partner:3,', $many, ['contract-reminder/partner:3']] as $refs) {
+            $this->records($token, ['customer' => 'customer:12', 'refs' => $refs])->assertStatus(400)
+                ->assertExactJson(['error' => 'validation', 'message' => 'refs must be at most 50 records as app/id, separated by commas.']);
+        }
         foreach (['0', '51', 'abc', '1.5'] as $limit) {
             $this->records($token, ['customer' => 'customer:12', 'limit' => $limit])->assertStatus(400)
                 ->assertExactJson(['error' => 'validation', 'message' => 'limit must be a whole number from 1 to 50.']);
@@ -116,6 +121,38 @@ class SuiteCustomerRecordsTest extends TestCase
         $this->records($token, ['customer' => 'customer:13'])->assertOk()->assertJsonPath('total', 0)->assertJsonPath('items', []);
     }
 
+    public function test_the_other_records_of_the_customer_find_its_partners_too(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        $token = $this->tokenFor($this->viewer());
+        $contract = fn (Partner $partner) => 'contract:'.Contract::factory()->create(['partner_id' => $partner->id, 'start_date' => '2026-01-01'])->id;
+        $brought = $this->partner('Northwind Oy');
+        $own = $contract($brought);
+        $copied = $contract($this->partner('Northwind Oy', app: 'quotation-calculator', id: 'customer:3'));
+        $merged = $contract($this->partner('Northwind Oy', app: 'customer-management', id: 'customer:8'));
+        $linked = $this->partner('Northwind Oy', '1234567-8', 'customer-management', 'customer:12');
+        $both = $contract($linked);
+        $contract($this->partner('Northwind Oy'));
+        $ids = function (string $refs, array $more = []) use ($token) {
+            $answer = $this->records($token, ['customer' => 'customer:12', 'refs' => $refs] + $more)->assertOk();
+            $this->assertSame($answer->json('total'), count($answer->json('items')));
+
+            return array_column($answer->json('items'), 'id');
+        };
+
+        $this->assertSame([$both], $ids(''));
+        // The partner here that was brought to Customer Management, and a partner linked to the same record of another app.
+        $this->assertSame([$both, $own], $ids('contract-reminder/partner:'.$brought->id));
+        $this->assertSame([$both, $copied], $ids('quotation-calculator/customer:3'));
+        // The customer that was merged into this one.
+        $this->assertSame([$both, $merged], $ids('customer-management/customer:8'));
+        // A partner that is found in every way is there once.
+        $this->assertSame([$both], $ids('contract-reminder/partner:'.$linked->id.',customer-management/customer:12', ['businessId' => '1234567-8']));
+        // The same id in another app is another record.
+        $this->assertSame([$both], $ids('quotation-calculator/partner:'.$brought->id.',timesheet/customer:3,contract-reminder/partner:9999'));
+        $this->assertSame([$both], $ids(implode(',', array_map(fn (int $i) => 'timesheet/customer:'.$i, range(1, 50)))));
+    }
+
     public function test_nobody_learns_of_a_confidential_contract_that_they_may_not_see(): void
     {
         $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
@@ -126,6 +163,8 @@ class SuiteCustomerRecordsTest extends TestCase
         foreach ([$owner, $creator, $admin] as $person) {
             $this->records($this->tokenFor($person))->assertOk()->assertJsonPath('total', 1)->assertJsonCount(1, 'items');
         }
-        $this->records($this->tokenFor($other))->assertOk()->assertJsonPath('total', 0)->assertJsonPath('items', []);
+        foreach ([[], ['refs' => 'contract-reminder/partner:'.$partner->id]] as $more) {
+            $this->records($this->tokenFor($other), ['customer' => 'customer:12'] + $more)->assertOk()->assertJsonPath('total', 0)->assertJsonPath('items', []);
+        }
     }
 }

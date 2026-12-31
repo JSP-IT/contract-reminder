@@ -89,6 +89,7 @@ return [
     'customer_records' => [
         'customer' => 'customer pitää olla tunniste: 1–80 kirjainta, numeroa tai merkkejä _ . : -',
         'business_id' => 'businessId saa olla enintään :max merkkiä.',
+        'refs' => 'refs saa sisältää enintään :max tietuetta muodossa sovellus/tunniste pilkuilla erotettuina.',
     ],
     'cashflow' => [
         'invalid_range' => 'from ja to pitää olla päiviä (VVVV-KK-PP), ja to saa olla from-päivänä tai enintään :max päivää sen jälkeen.',
