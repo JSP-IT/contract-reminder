@@ -541,8 +541,9 @@ The sign-in page gets a single sign-on button. Behind the suite's reverse proxy,
   reminders to the administrators. The suite summary, feed and agenda show the demo data like any other.
   From version 0.12.0 the answers also have `records`, the pages of the contracts that the other apps' example data
   refers to, and `PUT /api/suite/demo/links` (the `admin` role) takes the other apps' pages, so that the example
-  quotation, task and document of a demo contract open the right page. It changes only demo rows and answers 400 for
-  anything that is not an http or https address.
+  quotation, task and document of a demo contract open the right page. The demo draft then also tells the forecast which
+  quotation it was made from. It changes only demo rows and answers 400 for anything that is not an http or https
+  address.
 - **Suite export and import.** `GET /api/suite/export` (the `admin` role) gives all of the organisation's data as one
   JSON document (format `contract-reminder-suite-export`, version 1): `users` (every user except the demo users,
   with a `ref`, the email address, the name, whether they are active and their `prefs`: `locale` and
