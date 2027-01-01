@@ -99,6 +99,8 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services or telemet
 | **Yleiskatsaus**: the dashboard in Finnish | **Kalenteri**: the calendar in Finnish |
 | ![Contract page in the dark theme](docs/screenshots/contract-dark.png) | ![Contract form in the dark theme](docs/screenshots/contract-form-dark.png) |
 | **Contract** in the dark theme | **New contract** in the dark theme |
+| ![The quarters of a maintenance agreement, each with its amount, to choose for an invoice draft](docs/screenshots/invoice-payments.png) | |
+| **Payments to invoice**: an invoice draft in Invoicing for the months, quarters or years you choose | |
 
 ## Quick start
 
