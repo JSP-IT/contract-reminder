@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.13.1] - 2027-01-01
+
 ### Fixed
 
 - Notice, or a decision not to renew, can be recorded for a contract that has not started yet: the date can be up to a year
@@ -353,7 +355,8 @@ First release.
 - Docker image and Compose setup with a scheduler service; SQLite by default, PostgreSQL supported.
 - Sample data (`SEED_DEMO_DATA=true` or `php artisan db:seed`).
 
-[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.13.1...HEAD
+[0.13.1]: https://github.com/JSP-IT/contract-reminder/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.3...v0.12.0
 [0.11.3]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.2...v0.11.3
