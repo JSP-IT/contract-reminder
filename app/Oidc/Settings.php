@@ -115,6 +115,21 @@ final class Settings
         return self::enabled() && self::documentsUrl() !== '';
     }
 
+    /**
+     * Internal base URL of the suite app that makes invoices (SUITE_INVOICE_DRAFT_URL, normally Invoicing), without a
+     * trailing slash, or an empty string.
+     */
+    public static function invoicesUrl(): string
+    {
+        return self::outbound('oidc.invoices_url');
+    }
+
+    /** Invoice drafts can be made of a contract's payments: SUITE_INVOICE_DRAFT_URL is set and single sign-on is on. */
+    public static function invoicesEnabled(): bool
+    {
+        return self::enabled() && self::invoicesUrl() !== '';
+    }
+
     /** The application's public base URL (APP_URL) without a trailing slash. */
     public static function baseUrl(): string
     {
@@ -189,11 +204,12 @@ final class Settings
                 }
             }
         }
-        $documents = self::documentsUrl();
-        if (str_contains($documents, ',')) {
-            $problems[] = 'SUITE_DOCUMENTS_URL takes the address of one app.';
-        } elseif ($documents !== '' && ! self::isHttpUrl($documents)) {
-            $problems[] = 'SUITE_DOCUMENTS_URL must start with https:// or http://.';
+        foreach (['SUITE_DOCUMENTS_URL' => self::documentsUrl(), 'SUITE_INVOICE_DRAFT_URL' => self::invoicesUrl()] as $name => $url) {
+            if (str_contains($url, ',')) {
+                $problems[] = $name.' takes the address of one app.';
+            } elseif ($url !== '' && ! self::isHttpUrl($url)) {
+                $problems[] = $name.' must start with https:// or http://.';
+            }
         }
         if (preg_match('/^[A-Z]{3}$/', (string) config('app.currency')) !== 1) {
             $problems[] = 'APP_CURRENCY must be an ISO 4217 currency code, such as EUR.';

@@ -12,6 +12,7 @@ use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\ContractActionController;
 use App\Http\Controllers\ContractController;
 use App\Http\Controllers\ContractExportController;
+use App\Http\Controllers\ContractInvoiceController;
 use App\Http\Controllers\ContractTaskController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeadlineController;
@@ -60,6 +61,9 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
     });
     // A deadline as a task in another suite app (SUITE_TASK_URLS); answers 404 while that is off.
     Route::post('/contracts/{contract}/tasks', [ContractTaskController::class, 'store'])->name('contracts.tasks.store')->middleware('throttle:30,1');
+    // An invoice draft of a contract's payments in the suite app that makes invoices (SUITE_INVOICE_DRAFT_URL); answers
+    // 404 while that is off.
+    Route::post('/contracts/{contract}/invoice-drafts', [ContractInvoiceController::class, 'store'])->name('contracts.invoice-drafts.store')->middleware('throttle:30,1');
     // A document the contract requires, added to the suite app that tracks expiry (SUITE_DOCUMENTS_URL); answers 404
     // while that is off. Removing only takes the link off the contract.
     Route::post('/contracts/{contract}/tracked-documents', [TrackedDocumentController::class, 'store'])->name('contracts.tracked-documents.store')->middleware('throttle:30,1');

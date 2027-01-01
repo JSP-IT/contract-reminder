@@ -6,6 +6,7 @@ use App\Documents\SuiteDocuments;
 use App\Enums\ContractStatus;
 use App\Enums\RenewalType;
 use App\Http\Requests\ContractRequest;
+use App\Invoices\SuiteInvoices;
 use App\Models\Category;
 use App\Models\Contract;
 use App\Models\Partner;
@@ -85,7 +86,7 @@ class ContractController extends Controller
      * the targets of the other apps. With SUITE_DOCUMENTS_URL, the status of the documents it requires is brought up to
      * date the same way (see App\Documents\SuiteDocuments), and `document=add` opens "Add a document".
      */
-    public function show(Request $request, Contract $contract, ReminderSender $sender, SuiteTasks $tasks, SuiteDocuments $documents): View
+    public function show(Request $request, Contract $contract, ReminderSender $sender, SuiteTasks $tasks, SuiteDocuments $documents, SuiteInvoices $invoices): View
     {
         Gate::authorize('view', $contract);
         $cleared = $tasks->refresh($request, $contract);
@@ -99,6 +100,8 @@ class ContractController extends Controller
         $canSend = $user instanceof User && SuiteTasks::allowed($user, $contract);
         $sending = $canSend ? SuiteTasks::find($contract, $request->query('task')) : null;
         $canAddDocuments = $user instanceof User && SuiteDocuments::allowed($user, $contract);
+
+        $canInvoice = $user instanceof User && SuiteInvoices::allowed($user, $contract);
 
         return view('contracts.show', [
             'contract' => $contract,
@@ -114,6 +117,8 @@ class ContractController extends Controller
             'cleared' => $cleared,
             'canAddDocuments' => $canAddDocuments,
             'documentTargets' => $canAddDocuments && $request->query('document') === 'add' ? $documents->targets($request) : null,
+            'canInvoice' => $canInvoice,
+            'invoiceOffer' => $canInvoice && $contract->partner !== null && $request->query('invoice') === 'choose' ? $invoices->offer($request, $contract) : null,
         ]);
     }
 

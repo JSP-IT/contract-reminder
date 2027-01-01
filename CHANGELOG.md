@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **Invoice drafts of a contract's payments**: with `SUITE_INVOICE_DRAFT_URL` and single sign-on, people who may change a
+  contract that brings income in euros choose its months, quarters or years on the contract's page, and a draft with a row
+  for each is made in Invoicing. The page shows which payments are on an invoice already, with the invoice's status and a
+  link. A payment is invoiced once: a second try shows the invoice, and a deleted draft or a full credit frees the payment.
+  When the contract was made from a quotation that has invoices of its own, they are shown too. Without the setting nothing
+  changes.
+
 ## [0.13.1] - 2027-01-01
 
 ### Fixed

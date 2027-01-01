@@ -196,6 +196,10 @@
                 </section>
             @endif
 
+            @if ($canInvoice)
+                @include('contracts.invoices')
+            @endif
+
             @if ($documentTargets !== null)
                 @php($docFailure = session('document_failure'))
                 @php($docApp = $documentTargets->name)
