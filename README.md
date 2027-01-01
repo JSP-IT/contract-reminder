@@ -19,7 +19,7 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services or telemet
 
 ![Dashboard with overdue and upcoming deadlines and the automatic renewals of the next 90 days](docs/screenshots/dashboard.png)
 
-> **Status: v0.13.1.** Partners can be linked to the customers of several apps, and the forecast counts a contract and its quotation once. The contracts' recurring payments, costs and income, go to the cash flow forecast of Cashflow Planner in the Business Suite. See the [changelog](CHANGELOG.md).
+> **Status: v0.14.0.** Invoice drafts of a contract's payments can be made in Invoicing. Partners can be linked to the customers of several apps, and the forecast counts a contract and its quotation once. The contracts' recurring payments, costs and income, go to the cash flow forecast of Cashflow Planner in the Business Suite. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** The dates are calculated from the terms you enter. Always check the contract itself for
 > the exact notice terms and how notice must be given.
@@ -135,7 +135,7 @@ Use another host port with `HTTP_PORT=8090 docker compose up -d`. Put the applic
 terminates HTTPS when it is reachable from other machines, and set `TRUSTED_PROXIES` to the proxy's address.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.13.1`, or `0.13` for the latest 0.13 release).
+`ghcr.io/jsp-it/contract-reminder:<version>` (for example `0.14.0`, or `0.14` for the latest 0.14 release).
 
 ### Sample data
 
@@ -164,12 +164,12 @@ an administrator can instead add marked demo data next to real data and remove i
 Requirements: PHP 8.4 or 8.5 with the `intl`, `pdo_sqlite` (or `pdo_pgsql`) and `mbstring` extensions, and a web
 server that runs PHP (Apache, nginx with PHP-FPM, Caddy).
 
-1. Download `contract-reminder-v0.13.1.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
+1. Download `contract-reminder-v0.14.0.tar.gz` (or `.zip`) from the [releases](https://github.com/JSP-IT/contract-reminder/releases)
    and check it against `SHA256SUMS`. The archive contains the PHP dependencies and the built assets.
 2. Extract it and prepare the application:
 
    ```bash
-   cd contract-reminder-v0.13.1
+   cd contract-reminder-v0.14.0
    cp .env.example .env            # then edit APP_URL, APP_ENV=production, APP_DEBUG=false, mail settings
    php artisan key:generate
    touch database/database.sqlite
