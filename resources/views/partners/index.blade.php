@@ -12,7 +12,7 @@
     </form>
     <div class="card overflow-hidden">
         @if ($partners->isEmpty())
-            <p class="px-5 py-8 text-center text-sm text-slate-600">{{ __('partners.empty') }}</p>
+            <p class="px-5 py-8 text-center text-sm text-slate-600">{{ $q === '' ? __('partners.empty') : __('partners.none_found') }}</p>
         @else
             <div class="overflow-x-auto">
                 <table class="table">

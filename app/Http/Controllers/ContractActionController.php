@@ -19,8 +19,10 @@ class ContractActionController extends Controller
         Gate::authorize('update', $contract);
         abort_unless($contract->status === ContractStatus::Active && $contract->renewal_type->allowsNotice(), 409);
 
+        // Notice can be given before the contract starts. A year before the start, or before today, still stops typing errors.
+        $earliest = $contract->start_date->min(today())->subYearNoOverflow();
         $data = $request->validate([
-            'notice_given_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$contract->start_date->toDateString(), 'before_or_equal:'.today()->addYear()->toDateString()],
+            'notice_given_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$earliest->toDateString(), 'before_or_equal:'.today()->addYear()->toDateString()],
         ]);
         $contract->update(['status' => ContractStatus::NoticeGiven, 'notice_given_on' => $data['notice_given_on']]);
 

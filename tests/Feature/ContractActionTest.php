@@ -62,9 +62,64 @@ class ContractActionTest extends TestCase
         $contract = Contract::factory()->automatic('2026-12-31')->create(['start_date' => '2025-01-01']);
         $editor = $this->editor();
 
-        $this->actingAs($editor)->post(route('contracts.notice', $contract), ['notice_given_on' => '2024-12-31'])->assertSessionHasErrors('notice_given_on');
+        $this->actingAs($editor)->post(route('contracts.notice', $contract), ['notice_given_on' => '2023-12-31'])->assertSessionHasErrors('notice_given_on');
         $this->actingAs($editor)->post(route('contracts.notice', $contract), ['notice_given_on' => 'tomorrow'])->assertSessionHasErrors('notice_given_on');
         $this->assertSame(ContractStatus::Active, $contract->fresh()->status);
+    }
+
+    public function test_notice_can_be_given_before_the_contract_starts(): void
+    {
+        $manual = Contract::factory()->create(['renewal_type' => RenewalType::Manual, 'start_date' => '2026-03-17', 'end_date' => '2027-03-16', 'notice_period' => 1, 'notice_unit' => NoticeUnit::Months]);
+        $automatic = Contract::factory()->automatic('2027-03-16')->create(['start_date' => '2026-03-17']);
+        $indefinite = Contract::factory()->create(['renewal_type' => RenewalType::Indefinite, 'start_date' => '2026-03-17', 'end_date' => null, 'notice_period' => 1, 'notice_unit' => NoticeUnit::Months]);
+        $editor = $this->editor();
+
+        foreach ([[$manual, '2027-03-16'], [$automatic, '2027-03-16'], [$indefinite, '2026-04-10']] as [$contract, $endsOn]) {
+            // The form suggests today.
+            $this->actingAs($editor)->get(route('contracts.show', $contract))->assertSee('value="2026-03-10"', false);
+            $this->actingAs($editor)->post(route('contracts.notice', $contract), ['notice_given_on' => '2026-03-10'])->assertSessionHasNoErrors()->assertRedirect();
+
+            $contract->refresh();
+            $this->assertSame(ContractStatus::NoticeGiven, $contract->status);
+            $this->assertSame('2026-03-10', $contract->notice_given_on->toDateString());
+            $this->assertSame($endsOn, $contract->schedule()->endsOn->toDateString());
+            $this->assertSame([DeadlineType::Expiry, $endsOn], [$contract->next_deadline_type, $contract->next_deadline_on->toDateString()]);
+        }
+    }
+
+    public function test_the_notice_date_is_at_most_a_year_before_the_start_or_today(): void
+    {
+        $started = Contract::factory()->automatic('2026-12-31')->create(['start_date' => '2025-01-01']);
+        $farAway = Contract::factory()->automatic('2029-12-31')->create(['start_date' => '2029-01-01']);
+        $editor = $this->editor();
+
+        foreach ([[$started, '2023-12-31', '2024-01-01'], [$farAway, '2025-03-09', '2025-03-10']] as [$contract, $tooEarly, $earliest]) {
+            $this->actingAs($editor)->post(route('contracts.notice', $contract), ['notice_given_on' => $tooEarly])->assertSessionHasErrors('notice_given_on');
+            $this->actingAs($editor)->post(route('contracts.notice', $contract), ['notice_given_on' => $earliest])->assertSessionHasNoErrors();
+            $this->assertSame(ContractStatus::NoticeGiven, $contract->fresh()->status);
+        }
+    }
+
+    public function test_the_messages_write_dates_in_the_language_of_the_person(): void
+    {
+        $contract = Contract::factory()->create(['renewal_type' => RenewalType::Manual, 'start_date' => '2026-01-08', 'end_date' => '2026-04-30']);
+        $form = ['title' => 'X', 'renewal_type' => 'fixed', 'reminders' => 'default', 'start_date' => '2026-01-08', 'end_date' => '2026-01-07'];
+
+        $this->actingAs($this->editor(['locale' => 'fi']));
+        $this->post(route('contracts.notice', $contract), ['notice_given_on' => '2024-12-31'])
+            ->assertSessionHasErrors(['notice_given_on' => 'Kentän irtisanomispäivä on oltava 8.1.2025 tai sen jälkeen.']);
+        $this->post(route('contracts.notice', $contract), ['notice_given_on' => '2027-03-11'])
+            ->assertSessionHasErrors(['notice_given_on' => 'Kentän irtisanomispäivä on oltava 10.3.2027 tai sitä ennen.']);
+        $this->post(route('contracts.renew', $contract), ['end_date' => '2026-04-30'])
+            ->assertSessionHasErrors(['end_date' => 'Kentän päättymispäivä on oltava päivämäärä 30.4.2026 jälkeen.']);
+        $this->post(route('contracts.store'), ['start_date' => '1899-12-31'] + $form)
+            ->assertSessionHasErrors(['start_date' => 'Kentän alkamispäivä on oltava 1.1.1900 tai sen jälkeen.']);
+        // Another field as the limit is told by its name.
+        $this->post(route('contracts.store'), $form)
+            ->assertSessionHasErrors(['end_date' => 'Kentän päättymispäivä on oltava alkamispäivä tai sen jälkeen.']);
+
+        $this->actingAs($this->editor(['locale' => 'en']))->post(route('contracts.renew', $contract), ['end_date' => '2026-04-30'])
+            ->assertSessionHasErrors(['end_date' => 'The end date field must be a date after 30 Apr 2026.']);
     }
 
     public function test_notice_cannot_be_recorded_twice(): void

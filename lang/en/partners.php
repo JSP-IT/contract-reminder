@@ -9,6 +9,7 @@ return [
     'contracts' => 'Contracts',
     'no_contracts' => 'No contracts with this partner yet.',
     'empty' => 'No partners yet.',
+    'none_found' => 'No partners match your search.',
     'search_placeholder' => 'Name, business ID or contact person',
     'created' => 'Partner created.',
     'updated' => 'Partner updated.',
