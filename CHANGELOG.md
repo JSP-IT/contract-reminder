@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.14.0] - 2027-01-01
+
 ### Added
 
 - **Invoice drafts of a contract's payments**: with `SUITE_INVOICE_DRAFT_URL` and single sign-on, people who may change a
@@ -364,7 +366,8 @@ First release.
 - Docker image and Compose setup with a scheduler service; SQLite by default, PostgreSQL supported.
 - Sample data (`SEED_DEMO_DATA=true` or `php artisan db:seed`).
 
-[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/contract-reminder/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/JSP-IT/contract-reminder/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/JSP-IT/contract-reminder/compare/v0.11.3...v0.12.0
