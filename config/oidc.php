@@ -54,6 +54,10 @@ return [
     // Document Expiry Tracker, e.g. http://documents:8080. Works with single sign-on only; empty hides "Add a document".
     'documents_url' => rtrim(trim((string) env('SUITE_DOCUMENTS_URL', '')), '/'),
 
+    // Internal address of the suite app that makes invoices (POST /api/suite/invoice-drafts), normally Invoicing, e.g.
+    // http://invoices:8080. Works with single sign-on only; empty hides the invoicing of a contract's payments.
+    'invoices_url' => rtrim(trim((string) env('SUITE_INVOICE_DRAFT_URL', '')), '/'),
+
     // Seconds that the provider's discovery document and signing keys are cached.
     'cache_seconds' => 300,
 ];

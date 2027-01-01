@@ -77,8 +77,8 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services or telemet
   with Quotation Calculator's customers, deadlines sent as tasks to Business Checklists or Employee Onboarding with
   their status shown back, documents the contract requires tracked in Document Expiry Tracker with their expiry
   status shown back, deadline reminders in the suite's bell, the suite's notification count and
-  administrators' messages in the header, the contracts' payments in Cashflow Planner's forecast, and moving all data
-  to another installation for the
+  administrators' messages in the header, the contracts' payments in Cashflow Planner's forecast and as invoice drafts in
+  Invoicing, and moving all data to another installation for the
   [Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Finnish and English** user interface and emails; each user chooses their language.
 - **Dark theme**: follows the device's light or dark setting. Printed pages and emails stay light.
@@ -238,7 +238,7 @@ and accounts, and a browser for everyone. That is the default.
 | Sign-in | Own accounts with passwords; [single sign-on](#single-sign-on-and-business-suite) next to them or instead of them |
 | Where the data is | In the database on your server. Signed contracts are only linked, never uploaded. |
 | Data this app owns | Contracts and drafts, their deadlines, partners, categories, the reminder history and its own users |
-| Synchronization | None. A task or a document is sent once, and its status is read from the other app. |
+| Synchronization | None. A task, a document or an invoice draft is sent once, and its status is read from the other app. |
 | Backup and restore | See [Backup and restore](#backup-and-restore) |
 
 ### Isolated mode
@@ -306,6 +306,7 @@ Every integration is optional and needs single sign-on. Without the settings not
 | Timesheet | Partner details, from this app | A partner's name, business ID and a link, for a project's customer | Timesheet's `SUITE_DIRECTORY_URL` set to this app |
 | Business Checklists, Employee Onboarding | [Deadline as a task](#deadlines-as-tasks-in-other-apps), from this app; its status back | Title, partner, due date, responsible person and a link; back: open, done or cancelled | `SUITE_TASK_URLS` |
 | Document Expiry Tracker | [Document to keep valid](#documents-in-document-expiry-tracker), from this app; its status back | Name, category, number, holder, expiry date, responsible person and a link; back: the expiry date and status | `SUITE_DOCUMENTS_URL` |
+| [Invoicing](https://github.com/JSP-IT/invoicing) | [Invoice draft of the payments](#invoice-drafts-in-invoicing), from this app; what is invoiced back | The partner as the customer, the chosen payments with their periods, sums and VAT rate, and a link; back: the invoice's number, title and status | `SUITE_INVOICE_DRAFT_URL` |
 | Cashflow Planner | [Expected payments](#payments-in-cashflow-planner), from this app | The contracts' payments: date, amount, VAT, partner, a link and the quotation that the contract was made from | `SUITE_CASHFLOW_URLS` in Cashflow Planner (server mode) |
 | Business Calendar, Meeting Minutes | Agenda, from this app | The contracts' deadlines: title, day and a link | `SUITE_AGENDA_URLS` in those apps |
 | Business Suite | Dashboard, from this app | Figures, today's deadlines and reminders for the bell | This app in the suite |
@@ -322,6 +323,10 @@ When it is ticked off there, the contract's page shows it as done. Recording the
 **A subcontractor's insurance**: the certificate is added from the contract to Document Expiry Tracker, which reminds
 about it. The contract shows when it is about to expire.
 
+**A maintenance contract every month**: the contract brings 400 euros a month. At the end of February someone chooses
+February on the contract's page, and a draft is in Invoicing to be checked and issued. The page then shows the invoice
+beside February, so nobody invoices the same month again.
+
 **The rent in the forecast**: the lease's monthly payments are in Cashflow Planner's forecast without typing them again.
 
 - **Configuration**: the suite's Compose file sets everything for you. Elsewhere, see the `OIDC_*` and `SUITE_*` settings
@@ -332,7 +337,7 @@ about it. The contract shows when it is about to expire.
   details are copied once, and later changes stay in the app where they are made.
 - **When the other app is away**: the form says so after at most 5 seconds and keeps what was typed, and the contract
   shows the last known status. Without the dashboard only the bell and the messages are missing.
-- **Sending twice** does not make two tasks or documents.
+- **Sending twice** does not make two tasks, documents or invoice drafts.
 - **In isolated mode** the integrations are off, and this app does not answer the other apps either. The CSV file works.
 
 How the apps of the suite work together:
@@ -441,6 +446,7 @@ All settings are environment variables (or `.env` lines). The most important one
 | `SUITE_DIRECTORY_URL` | *(none)* | Internal addresses of the suite apps whose customers the new partner form and the linking of a partner search, normally Quotation Calculator, separated by commas (for example `http://customers:8080,http://quotation-calculator:8080`). One address works as before. Needs single sign-on. See [Partners from other apps](#partners-from-other-apps). |
 | `SUITE_TASK_URLS` | *(none)* | Internal addresses of the suite apps that take tasks, normally Business Checklists and Employee Onboarding, separated by commas (for example `http://checklists:3000,http://onboarding:8080`). Needs single sign-on. See [Deadlines as tasks in other apps](#deadlines-as-tasks-in-other-apps). |
 | `SUITE_DOCUMENTS_URL` | *(none)* | Internal address of the suite app that tracks documents' expiry, normally Document Expiry Tracker (for example `http://documents:8080`). Needs single sign-on. See [Documents in Document Expiry Tracker](#documents-in-document-expiry-tracker). |
+| `SUITE_INVOICE_DRAFT_URL` | *(none)* | Internal address of the suite app that makes invoices, normally Invoicing (for example `http://invoices:8080`). Needs single sign-on. See [Invoice drafts in Invoicing](#invoice-drafts-in-invoicing). |
 
 Organisation name, default reminder days and the reminder switch are changed in **Settings**.
 
@@ -766,6 +772,31 @@ link back to the contract, and Document Expiry Tracker reminds about its expiry 
   contract's title.
 - Without `SUITE_DOCUMENTS_URL` or single sign-on, nothing is shown and Contract Reminder works on its own as before.
 
+### Invoice drafts in Invoicing
+
+With `SUITE_INVOICE_DRAFT_URL` set to the internal address of Invoicing, the page of a contract that **brings income in
+euros** has **Invoicing the payments** for the people who may change the contract. **Choose payments to invoice** asks
+Invoicing which payments are on an invoice already (`GET /api/suite/source-invoices`) and lists the payments from 12
+months back to 2 months ahead with their periods. **Make an invoice draft** sends the chosen ones to
+`POST /api/suite/invoice-drafts`, one row for each. Nothing goes to the customer: a person checks and issues the draft in
+Invoicing.
+
+- The payments are the same as in [Cashflow Planner](#payments-in-cashflow-planner): the value on the start date and then
+  every month, quarter or year until the contract's last day. An ended contract still has its last months to invoice. A
+  draft is activated first, and an archived contract is not invoiced.
+- **Each payment once**: a payment on a draft or an issued invoice has the invoice's number, title and status with a link
+  in the place of the check box. If someone else invoiced it meanwhile, no draft is made and the invoice is shown.
+  Deleting the draft or crediting the invoice in full in Invoicing frees the payment. This app keeps no list of its own.
+- The draft has the contract's title and reference, the partner as the customer (the same customer as in Customer
+  Management when the partner is linked), the value without VAT and the VAT rate. Without a VAT rate it is chosen in
+  Invoicing. A contract without a partner needs one first.
+- Invoices of payments that are not in the list, for example from before the contract's dates were changed, are shown
+  below it. A contract that was made from a quotation warns when the quotation has invoices of its own.
+- The calls work as for tasks. When Invoicing does not answer, does not accept the person or does not know what has been
+  invoiced, the page says so and nothing can be chosen. Sending the same form again gives the same draft.
+- A confidential contract warns that everyone who can see the invoice in Invoicing sees the contract's title and sum.
+- Without `SUITE_INVOICE_DRAFT_URL` or single sign-on, nothing is shown and Contract Reminder works on its own as before.
+
 ## Architecture
 
 - **Laravel 13** (PHP 8.4+) with **Blade** templates and **Tailwind CSS 4** built by Vite. A few lines of plain
@@ -789,6 +820,7 @@ app/
   Oidc/             single sign-on (OpenID Connect) and the Business Suite summary
   Directory/        search in the directories of other suite apps for the partner form
   Tasks/            deadlines as tasks in other suite apps, and their status
+  Invoices/         invoice drafts of a contract's payments in the suite app that makes invoices
   Documents/        documents the contracts require, tracked in Document Expiry Tracker
   Demo/             demo data of the Business Suite
   Transfer/         export to and import from another Business Suite installation

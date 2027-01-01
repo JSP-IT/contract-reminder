@@ -4,9 +4,12 @@
 useDefault = true
 
 [[allowlists]]
-description = "Made-up key of the document store tests"
+description = "Made-up form key of the document and invoice tests"
 condition = "AND"
-paths = ['''^tests/Feature/SuiteDocumentsTest\.php$''']
+paths = [
+  '''^tests/Feature/SuiteDocumentsTest\.php$''',
+  '''^tests/Feature/SuiteInvoicesTest\.php$''',
+]
 regexes = [
   '''^abcdefghij0123456789$''',
 ]

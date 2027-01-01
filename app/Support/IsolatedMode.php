@@ -23,6 +23,7 @@ final class IsolatedMode
         'SUITE_DIRECTORY_URL' => 'oidc.directory_url',
         'SUITE_TASK_URLS' => 'oidc.task_urls',
         'SUITE_DOCUMENTS_URL' => 'oidc.documents_url',
+        'SUITE_INVOICE_DRAFT_URL' => 'oidc.invoices_url',
         'LOG_SLACK_WEBHOOK_URL' => 'logging.channels.slack.url',
         'PAPERTRAIL_URL' => 'logging.channels.papertrail.handler_with.host',
     ];

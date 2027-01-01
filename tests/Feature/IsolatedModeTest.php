@@ -72,6 +72,7 @@ class IsolatedModeTest extends TestCase
                 'oidc.directory_url' => $this->server->url().','.$this->server->url('/second'),
                 'oidc.task_urls' => $this->server->url(),
                 'oidc.documents_url' => $this->server->url(),
+                'oidc.invoices_url' => $this->server->url(),
                 'mail.default' => 'smtp',
                 'mail.mailers.smtp.host' => '127.0.0.1',
                 'mail.mailers.smtp.port' => $this->server->port,
@@ -278,7 +279,8 @@ class IsolatedModeTest extends TestCase
         Event::assertDispatched(MessageLogged::class, function (MessageLogged $log): bool {
             $this->assertSame([
                 'AUTH_LOCAL_LOGIN', 'LOG_SLACK_WEBHOOK_URL', 'MAIL_HOST', 'MAIL_MAILER', 'MAIL_PASSWORD', 'OIDC_CLIENT_SECRET', 'OIDC_ISSUER',
-                'OIDC_PROVIDER_NAME', 'PAPERTRAIL_URL', 'SUITE_DIRECTORY_URL', 'SUITE_DOCUMENTS_URL', 'SUITE_INTERNAL_URL', 'SUITE_TASK_URLS', 'SUITE_URL',
+                'OIDC_PROVIDER_NAME', 'PAPERTRAIL_URL', 'SUITE_DIRECTORY_URL', 'SUITE_DOCUMENTS_URL', 'SUITE_INTERNAL_URL', 'SUITE_INVOICE_DRAFT_URL',
+                'SUITE_TASK_URLS', 'SUITE_URL',
             ], $log->context['ignored']);
 
             return $log->level === 'info' && ! str_contains($log->message.json_encode($log->context), 'secret value');

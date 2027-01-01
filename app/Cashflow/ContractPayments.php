@@ -67,6 +67,31 @@ final class ContractPayments
         return $dates;
     }
 
+    /** The payment's id for the other apps: `contract:17:2027-02-01`, or `contract:17` for a one-time value. */
+    public static function id(Contract $contract, CarbonImmutable $date): string
+    {
+        return 'contract:'.$contract->id.($contract->value_period?->months() === null ? '' : ':'.$date->toDateString());
+    }
+
+    /**
+     * The last day of the period that the payment of $date is for: the day before the next payment, or the contract's
+     * last day when that comes first. Null for a one-time value.
+     */
+    public function periodEnd(Contract $contract, CarbonImmutable $date): ?CarbonImmutable
+    {
+        $months = $contract->value_period?->months();
+        if ($months === null) {
+            return null;
+        }
+        // Counted from the start date, so that a payment on the last day of a short month does not move the next one.
+        $start = $contract->start_date->startOfDay();
+        $since = ($date->year - $start->year) * 12 + $date->month - $start->month;
+        $end = $start->addMonthsNoOverflow($since + $months)->subDay();
+        $last = $this->lastDay($contract);
+
+        return $last instanceof CarbonImmutable ? $end->min($last) : $end;
+    }
+
     /**
      * The contract's last day, after which it pays nothing: null when it runs on without an end, false when it brings
      * no payments at all.

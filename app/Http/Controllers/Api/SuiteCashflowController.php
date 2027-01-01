@@ -87,7 +87,6 @@ class SuiteCashflowController extends SuiteController
             return [];
         }
         $source = 'contract:'.$contract->id;
-        $recurring = $contract->value_period?->months() !== null;
         $payment = ContractPayments::payment((string) $contract->value_amount, $contract->value_vat_rate);
         $last = $payments->lastDay($contract);
         $status = match (true) {
@@ -101,7 +100,7 @@ class SuiteCashflowController extends SuiteController
         $origin = $contract->origin();
 
         return array_map(fn (CarbonImmutable $date) => [
-            'id' => $recurring ? $source.':'.$date->toDateString() : $source,
+            'id' => ContractPayments::id($contract, $date),
             'source' => $source,
             'direction' => $contract->value_direction->cashflow(),
             'date' => $date->toDateString(),
