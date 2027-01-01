@@ -82,6 +82,17 @@ The contract continues until notice is given. It has no deadlines (except a revi
 When notice is given, the contract **expires** when the notice period has passed: notice given on 10 Mar 2026
 with a two-week notice period ends the contract on 24 Mar 2026.
 
+### Notice before the start
+
+Notice can be given before the contract starts, and the same rules apply. Example: the contract starts on 17 Mar 2026 and
+notice is given on 10 Mar 2026.
+
+- An automatically renewing contract ends at the end of its first term, if that term's notice deadline has not passed.
+- An indefinite contract ends when the notice period has passed: with one month on 10 Apr 2026. With three days it ends on
+  13 Mar 2026, before its start date, so it never comes into force and brings no payments to the cash flow.
+
+The notice date can be at most a year before the start date, or a year before today if the contract starts later.
+
 ## Status and archive
 
 - **Active** and **Notice given** contracts have deadlines and reminders.

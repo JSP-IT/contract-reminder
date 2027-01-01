@@ -148,6 +148,7 @@ class AdminTest extends TestCase
         $partner = Partner::query()->sole();
         $this->actingAs($this->viewer())->post(route('partners.store'), ['name' => 'Viewer'])->assertForbidden();
         $this->actingAs($editor)->get(route('partners.index', ['q' => '1234567']))->assertSee('Example Ltd');
+        $this->actingAs($editor)->get(route('partners.index', ['q' => 'nobody']))->assertSee('No partners match your search.')->assertDontSee('No partners yet.');
         $this->actingAs($editor)->put(route('partners.update', $partner), ['name' => 'Renamed Ltd'])->assertRedirect(route('partners.show', $partner));
         $this->assertSame('Renamed Ltd', $partner->fresh()->name);
     }

@@ -219,6 +219,23 @@ class SuiteCashflowTest extends TestCase
         $this->assertSame(['2026-01-01', '2026-02-01', '2026-03-01', '2026-04-01', '2026-05-01', '2026-06-01'], $this->dates($response, $endedAfterNotice));
     }
 
+    public function test_a_contract_whose_notice_period_passes_before_its_start_has_no_payments(): void
+    {
+        $this->provider = FakeOidcProvider::install(self::CLIENT_ID);
+        $terms = [
+            'renewal_type' => RenewalType::Indefinite, 'start_date' => '2026-03-17', 'end_date' => null,
+            'notice_period' => 3, 'notice_unit' => NoticeUnit::Days, 'status' => 'notice_given', 'notice_given_on' => '2026-03-10',
+        ];
+        $monthly = $this->monthly()->create($terms);
+        $once = $this->monthly()->create(['value_period' => 'one_time'] + $terms);
+
+        foreach ([self::YEAR, ['from' => '2026-03-20', 'to' => '2026-12-31']] as $range) {
+            $response = $this->cashflow($this->token(), $range);
+            $this->assertSame([], $this->dates($response, $monthly));
+            $this->assertSame([], $this->dates($response, $once));
+        }
+    }
+
     public function test_a_contract_without_an_end_continues_to_the_end_of_the_range(): void
     {
         $this->provider = FakeOidcProvider::install(self::CLIENT_ID);

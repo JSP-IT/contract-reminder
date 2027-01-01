@@ -228,6 +228,30 @@ class DeadlineCalculatorTest extends TestCase
         $this->assertSame(['expiry 2026-02-28'], self::summary($ends->deadlines));
     }
 
+    /** All start on 17 March 2026, and notice is given a week earlier. */
+    #[Test]
+    public function notice_before_the_start_follows_the_same_rules(): void
+    {
+        $today = self::d('2026-03-10');
+        $automatic = fn (string $end, int $months, int $notice) => self::summary($this->calc->schedule(
+            self::automatic('2026-03-17', $end, $months, $notice, status: ContractStatus::NoticeGiven, noticeGivenOn: '2026-03-10'), $today,
+        )->deadlines);
+        $this->assertSame(['expiry 2027-03-16'], $automatic('2027-03-16', 12, 3));
+        // Terms of a month and a notice of three: the deadlines of the terms that end on 16 April and 16 May were on
+        // 16 January and 16 February, so the term that ends on 16 June, with its deadline on 16 March, is the last.
+        $this->assertSame(['expiry 2026-06-16'], $automatic('2026-04-16', 1, 3));
+
+        $manual = new ContractTerms(self::d('2026-03-17'), self::d('2027-03-16'), RenewalType::Manual, null, 1, NoticeUnit::Months, ContractStatus::NoticeGiven, $today);
+        $this->assertSame(['expiry 2027-03-16'], self::summary($this->calc->schedule($manual, $today)->deadlines));
+
+        $indefinite = fn (int $notice, NoticeUnit $unit) => self::summary($this->calc->schedule(
+            new ContractTerms(self::d('2026-03-17'), null, RenewalType::Indefinite, null, $notice, $unit, ContractStatus::NoticeGiven, $today), $today,
+        )->deadlines);
+        $this->assertSame(['expiry 2026-04-10'], $indefinite(1, NoticeUnit::Months));
+        // The notice period passes before the start: the contract never comes into force.
+        $this->assertSame(['expiry 2026-03-13'], $indefinite(3, NoticeUnit::Days));
+    }
+
     #[Test]
     public function a_review_date_is_listed_in_date_order(): void
     {

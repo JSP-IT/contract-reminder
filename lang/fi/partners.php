@@ -9,6 +9,7 @@ return [
     'contracts' => 'Sopimukset',
     'no_contracts' => 'Tämän kumppanin kanssa ei ole vielä sopimuksia.',
     'empty' => 'Kumppaneita ei ole vielä.',
+    'none_found' => 'Hakua vastaavia kumppaneita ei löytynyt.',
     'search_placeholder' => 'Nimi, Y-tunnus tai yhteyshenkilö',
     'created' => 'Kumppani lisätty.',
     'updated' => 'Kumppani päivitetty.',

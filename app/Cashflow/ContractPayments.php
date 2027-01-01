@@ -48,7 +48,8 @@ final class ContractPayments
         $until = $last === null ? $to : $last->min($to);
         $months = $period->months();
         if ($months === null) {
-            return $start->betweenIncluded($from, $until) ? [$start] : [];
+            // Not betweenIncluded(), which turns the range around when the contract ended before $from.
+            return $start->greaterThanOrEqualTo($from) && $start->lessThanOrEqualTo($until) ? [$start] : [];
         }
 
         // Starts a period before the month of $from, so that no payment in the range is skipped.

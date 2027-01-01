@@ -6,6 +6,17 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- Notice, or a decision not to renew, can be recorded for a contract that has not started yet: the date can be up to a year
+  before the start date or today, whichever is earlier. Before, the form suggested today and then refused it.
+- An indefinite contract whose notice period passes before the start date brings no payments to the cash flow.
+- Messages about a date that is too early or too late write the limit in the form of the person's language (8.1.2027, or
+  8 Jan 2027), not as 2027-01-08.
+- A search of partners that finds nothing tells so, instead of telling that there are no partners yet.
+- Single sign-on lets a large office in: 300 requests a minute from one network address instead of 30, which was full after
+  15 people had signed in from behind the same address.
+
 ## [0.13.0] - 2027-01-01
 
 ### Added
