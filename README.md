@@ -77,8 +77,8 @@ Runs on your own server with SQLite (or PostgreSQL). No paid services or telemet
   with Quotation Calculator's customers, deadlines sent as tasks to Business Checklists or Employee Onboarding with
   their status shown back, documents the contract requires tracked in Document Expiry Tracker with their expiry
   status shown back, deadline reminders in the suite's bell, the suite's notification count and
-  administrators' messages in the header, the contracts' payments in Cashflow Planner's forecast, and moving all data
-  to another installation for the
+  administrators' messages in the header, the contracts' payments in Cashflow Planner's forecast and as invoice drafts in
+  Invoicing, and moving all data to another installation for the
   [Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Finnish and English** user interface and emails; each user chooses their language.
 - **Dark theme**: follows the device's light or dark setting. Printed pages and emails stay light.
@@ -238,7 +238,7 @@ and accounts, and a browser for everyone. That is the default.
 | Sign-in | Own accounts with passwords; [single sign-on](#single-sign-on-and-business-suite) next to them or instead of them |
 | Where the data is | In the database on your server. Signed contracts are only linked, never uploaded. |
 | Data this app owns | Contracts and drafts, their deadlines, partners, categories, the reminder history and its own users |
-| Synchronization | None. A task or a document is sent once, and its status is read from the other app. |
+| Synchronization | None. A task, a document or an invoice draft is sent once, and its status is read from the other app. |
 | Backup and restore | See [Backup and restore](#backup-and-restore) |
 
 ### Isolated mode
